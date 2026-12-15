@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
@@ -108,7 +106,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
                       return Transform.translate(
                         offset: Offset(0, (1 - v) * -40),
                         child: Opacity(
-                          opacity: min(1, v * 3).clamp(0, 1),
+                          opacity: (v * 3).clamp(0.0, 1.0),
                           child: Text(word[i],
                               style: T.h1.copyWith(fontSize: 46, fontWeight: FontWeight.w800, letterSpacing: -1)),
                         ),

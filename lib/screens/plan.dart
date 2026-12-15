@@ -7,7 +7,6 @@ import '../data/store.dart';
 import '../ui/kit.dart';
 import '../ui/panda.dart';
 import 'editors.dart';
-import 'onboarding.dart' show DottedCard;
 
 /// The before-bed screen: line up tomorrow's tasks, see tomorrow's habits.
 class PlanTomorrow extends StatelessWidget {

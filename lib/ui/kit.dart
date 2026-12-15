@@ -429,7 +429,7 @@ class _TimeWheelState extends State<TimeWheel> {
 
   void _emit() => widget.onChanged(Hm(h, m * 5));
 
-  Widget _wheel(FixedExtentScrollController c, int count, String Function(int) label, ValueChanged<int> on) {
+  Widget _wheel(FixedExtentScrollController c, int count, int selected, String Function(int) label, ValueChanged<int> on) {
     return SizedBox(
       width: 78,
       child: ListWheelScrollView.useDelegate(
@@ -440,31 +440,25 @@ class _TimeWheelState extends State<TimeWheel> {
         physics: const FixedExtentScrollPhysics(),
         onSelectedItemChanged: (i) {
           HapticFeedback.selectionClick();
-          on(i % count);
+          setState(() => on(i % count));
           _emit();
         },
         childDelegate: ListWheelChildLoopingListDelegate(
-          children: List.generate(
-            count,
-            (i) => Center(
-              child: AnimatedBuilder(
-                animation: c,
-                builder: (_, _) {
-                  final sel = c.hasClients ? c.selectedItem % count == i : i == c.initialItem;
-                  return AnimatedDefaultTextStyle(
-                    duration: M.fast,
-                    style: TextStyle(
-                      fontFamily: T.font,
-                      fontSize: sel ? 34 : 24,
-                      fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
-                      color: sel ? C.ink : C.faint,
-                    ),
-                    child: Text(label(i)),
-                  );
-                },
+          children: List.generate(count, (i) {
+            final sel = i == selected;
+            return Center(
+              child: AnimatedDefaultTextStyle(
+                duration: M.fast,
+                style: TextStyle(
+                  fontFamily: T.font,
+                  fontSize: sel ? 34 : 24,
+                  fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
+                  color: sel ? C.ink : C.faint,
+                ),
+                child: Text(label(i)),
               ),
-            ),
-          ),
+            );
+          }),
         ),
       ),
     );
@@ -481,9 +475,9 @@ class _TimeWheelState extends State<TimeWheel> {
           decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18)),
         ),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          _wheel(_hc, 24, (i) => i.toString().padLeft(2, '0'), (v) => h = v),
+          _wheel(_hc, 24, h, (i) => i.toString().padLeft(2, '0'), (v) => h = v),
           Text(':', style: T.h1.copyWith(color: C.muted)),
-          _wheel(_mc, 12, (i) => (i * 5).toString().padLeft(2, '0'), (v) => m = v),
+          _wheel(_mc, 12, m, (i) => (i * 5).toString().padLeft(2, '0'), (v) => m = v),
         ]),
       ]),
     );
@@ -621,10 +615,45 @@ class Toggle extends StatelessWidget {
       );
 }
 
+/// Card with a dashed orange border. For "add" slots.
+class DottedCard extends StatelessWidget {
+  final Widget child;
+  final double radius;
+  const DottedCard({super.key, required this.child, this.radius = 22});
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        painter: _DashPainter(radius),
+        child: SizedBox(width: double.infinity, child: child),
+      );
+}
+
+class _DashPainter extends CustomPainter {
+  final double r;
+  _DashPainter(this.r);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(1), Radius.circular(r)));
+    final p = Paint()
+      ..color = C.orange.withValues(alpha: .5)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    for (final m in path.computeMetrics()) {
+      for (double d = 0; d < m.length; d += 10) {
+        canvas.drawPath(m.extractPath(d, d + 5), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
 // ---------------- routes ----------------
 
 /// Fade + slight scale. For moving between big screens.
-Route<T> fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
+Route<R> fadeRoute<R>(Widget page) => PageRouteBuilder<R>(
       transitionDuration: const Duration(milliseconds: 520),
       reverseTransitionDuration: const Duration(milliseconds: 360),
       pageBuilder: (_, _, _) => page,
@@ -638,7 +667,7 @@ Route<T> fadeRoute<T>(Widget page) => PageRouteBuilder<T>(
     );
 
 /// Slides up from the bottom. For editors and the evening planner.
-Route<T> sheetRoute<T>(Widget page) => PageRouteBuilder<T>(
+Route<R> sheetRoute<R>(Widget page) => PageRouteBuilder<R>(
       transitionDuration: const Duration(milliseconds: 480),
       reverseTransitionDuration: const Duration(milliseconds: 320),
       pageBuilder: (_, _, _) => page,

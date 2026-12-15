@@ -236,6 +236,7 @@ class _NamePage extends StatelessWidget {
           const SizedBox(height: 26),
           TextField(
             controller: c,
+            autofocus: true,
             onChanged: (_) => onChanged(),
             onSubmitted: (_) => c.text.trim().isNotEmpty ? onDone() : null,
             textCapitalization: TextCapitalization.words,
@@ -412,40 +413,6 @@ class _IdeaCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class DottedCard extends StatelessWidget {
-  final Widget child;
-  final double radius;
-  const DottedCard({super.key, required this.child, this.radius = 22});
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-        painter: _DashPainter(radius),
-        child: SizedBox(width: double.infinity, child: child),
-      );
-}
-
-class _DashPainter extends CustomPainter {
-  final double r;
-  _DashPainter(this.r);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = Path()..addRRect(RRect.fromRectAndRadius((Offset.zero & size).deflate(1), Radius.circular(r)));
-    final p = Paint()
-      ..color = C.orange.withValues(alpha: .5)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6;
-    for (final m in path.computeMetrics()) {
-      for (double d = 0; d < m.length; d += 10) {
-        canvas.drawPath(m.extractPath(d, d + 5), p);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _WindDown extends StatelessWidget {

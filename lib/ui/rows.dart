@@ -146,7 +146,7 @@ class HabitSubtitle extends StatelessWidget {
     if (streak > 0) {
       return Row(children: [
         StreakBadge(streak, size: 14),
-        Text(' day streak', style: T.small),
+        Flexible(child: Text(' day streak', style: T.small, maxLines: 1, overflow: TextOverflow.clip)),
       ]);
     }
     if (slipping >= 2) {

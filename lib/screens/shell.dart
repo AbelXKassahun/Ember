@@ -94,28 +94,28 @@ class _ShellState extends State<Shell> {
         ),
         Positioned(
           left: 20,
+          bottom: bottom + 16,
+          child: _Nav(tab: tab, onTab: (i) => setState(() => tab = i)),
+        ),
+        Positioned(
           right: 20,
           bottom: bottom + 16,
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            _Nav(tab: tab, onTab: (i) => setState(() => tab = i)),
-            const Spacer(),
-            _Fab(
-              open: fabOpen,
-              onToggle: () => setState(() => fabOpen = !fabOpen),
-              onHabit: () {
-                setState(() => fabOpen = false);
-                addHabit(context);
-              },
-              onTask: () {
-                setState(() => fabOpen = false);
-                addTask(context);
-              },
-              onPlan: () {
-                setState(() => fabOpen = false);
-                Navigator.of(context).push(sheetRoute(const PlanTomorrow()));
-              },
-            ),
-          ]),
+          child: _Fab(
+            open: fabOpen,
+            onToggle: () => setState(() => fabOpen = !fabOpen),
+            onHabit: () {
+              setState(() => fabOpen = false);
+              addHabit(context);
+            },
+            onTask: () {
+              setState(() => fabOpen = false);
+              addTask(context);
+            },
+            onPlan: () {
+              setState(() => fabOpen = false);
+              Navigator.of(context).push(sheetRoute(const PlanTomorrow()));
+            },
+          ),
         ),
       ]),
     );

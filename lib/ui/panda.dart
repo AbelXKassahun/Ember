@@ -116,7 +116,7 @@ class _PandaPainter extends CustomPainter {
     if (!body) {
       // Head only: zoom so the head fills the box.
       canvas.translate(100, 104);
-      canvas.scale(1.22);
+      canvas.scale(1.1);
       canvas.translate(-100, -88);
     } else {
       canvas.clipRect(const Rect.fromLTWH(-20, -20, 240, 220));
@@ -178,8 +178,9 @@ class _PandaPainter extends CustomPainter {
         left = pi / 2 + 0.12;
         right = -1.15 + sin(p * 3) * 0.38;
       case Mood.celebrate:
-        left = -pi + 1.0 + sin(p * 2) * 0.25;
-        right = -1.0 - sin(p * 2) * 0.25;
+        // Arms out wide, "ta-da".
+        left = -pi + 0.3 + sin(p * 2) * 0.22;
+        right = -0.3 - sin(p * 2) * 0.22;
       case Mood.sad:
         left = pi / 2 + 0.05;
         right = pi / 2 - 0.05;
@@ -188,8 +189,9 @@ class _PandaPainter extends CustomPainter {
         right = pi / 2 - 0.18;
     }
     const ls = Offset(60, 154), rs = Offset(140, 154);
-    final lp = ls + Offset(cos(left), sin(left)) * 36;
-    final rp = rs + Offset(cos(right), sin(right)) * 36;
+    final len = mood == Mood.celebrate ? 48.0 : 36.0;
+    final lp = ls + Offset(cos(left), sin(left)) * len;
+    final rp = rs + Offset(cos(right), sin(right)) * len;
     c.drawLine(ls, lp, arm);
     c.drawLine(rs, rp, arm);
     // Little paw pads.

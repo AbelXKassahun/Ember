@@ -1,0 +1,103 @@
+import 'package:flutter/material.dart';
+
+import '../core/dates.dart';
+import '../core/theme.dart';
+import '../data/bridge.dart';
+import '../data/store.dart';
+import '../ui/kit.dart';
+import '../ui/panda.dart';
+
+class SettingsScreen extends StatefulWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  final s = Store.i;
+  late final _name = TextEditingController(text: s.settings.name);
+  late Hm plan = Hm.tryParse(s.settings.planTime) ?? const Hm(21, 30);
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(24, 12, 24, 30),
+          physics: const BouncingScrollPhysics(),
+          children: [
+            Row(children: [
+              Expanded(child: Text('Settings', style: T.h2)),
+              RoundIconButton(Icons.close_rounded, onTap: () => Navigator.pop(context)),
+            ]),
+            const SizedBox(height: 16),
+            const Center(child: Panda(size: 110, mood: Mood.wave)),
+            const SizedBox(height: 16),
+            const Label('Your name'),
+            Field(_name, hint: 'Name', caps: TextCapitalization.words, onChanged: s.setName),
+            const SizedBox(height: 20),
+            const Label('Plan tomorrow reminder'),
+            TimeWheel(
+              value: plan,
+              onChanged: (t) {
+                plan = t;
+                s.setPlanTime(t.key);
+              },
+            ),
+            const SizedBox(height: 20),
+            const Label('Home screen widgets'),
+            _WidgetTile('📋', 'Today', 'Tick tasks and habits right from home', 'today'),
+            _WidgetTile('🔥', 'Habit pulse', 'Streaks and who is slipping', 'pulse'),
+            _WidgetTile('🐼', 'Momo', 'Today’s ring and your day streak', 'momo'),
+            const SizedBox(height: 20),
+            PrimaryButton('Turn on reminders', color: C.brown, icon: Icons.notifications_active_rounded, onTap: () async {
+              final ok = await Bridge.askNotifications();
+              if (!context.mounted) return;
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                behavior: SnackBarBehavior.floating,
+                backgroundColor: C.ink,
+                content: Text(ok ? 'Reminders are on' : 'Reminders are off. Turn them on in Android settings.',
+                    style: T.label.copyWith(color: Colors.white)),
+              ));
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WidgetTile extends StatelessWidget {
+  final String emoji, title, text, kind;
+  const _WidgetTile(this.emoji, this.title, this.text, this.kind);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Pressable(
+          onTap: () => Bridge.pinWidget(kind),
+          child: Box(
+            padding: const EdgeInsets.all(14),
+            radius: 20,
+            child: Row(children: [
+              EmojiTile(emoji, bg: C.peachSoft),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: T.label),
+                  Text(text, style: T.small),
+                ]),
+              ),
+              const Icon(Icons.add_circle_rounded, color: C.orange),
+            ]),
+          ),
+        ),
+      );
+}
