@@ -55,7 +55,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const Label('Home screen widgets'),
             _WidgetTile('📋', 'Today', 'Tick tasks and habits right from home', 'today'),
             _WidgetTile('🔥', 'Habit pulse', 'Streaks and who is slipping', 'pulse'),
-            _WidgetTile('🐼', 'Momo', 'Today’s ring and your day streak', 'momo'),
+            _WidgetTile('', 'Momo', 'Today’s ring and your day streak', 'momo'),
             const SizedBox(height: 20),
             PrimaryButton('Turn on reminders', color: C.brown, icon: Icons.notifications_active_rounded, onTap: () async {
               final ok = await Bridge.askNotifications();
@@ -87,7 +87,14 @@ class _WidgetTile extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             radius: 20,
             child: Row(children: [
-              EmojiTile(emoji, bg: C.peachSoft),
+              emoji.isEmpty
+                  ? Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(color: C.peachSoft, borderRadius: BorderRadius.circular(42 * .3)),
+                      child: const Panda(size: 42, body: false, animate: false),
+                    )
+                  : EmojiTile(emoji, bg: C.peachSoft),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

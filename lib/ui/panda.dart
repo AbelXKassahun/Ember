@@ -119,7 +119,10 @@ class _PandaPainter extends CustomPainter {
       canvas.scale(1.1);
       canvas.translate(-100, -88);
     } else {
-      canvas.clipRect(const Rect.fromLTWH(-20, -20, 240, 220));
+      // Fit ears-to-feet (y 14..204) inside the box.
+      canvas.translate(100, 6);
+      canvas.scale(.92);
+      canvas.translate(-100, -14);
     }
 
     final speed = mood == Mood.sleepy ? 0.5 : 1.0;
@@ -147,9 +150,9 @@ class _PandaPainter extends CustomPainter {
   void _body(Canvas c, double p) {
     // Tail behind, swaying.
     final sway = sin(p) * 7;
-    const a = Offset(146, 198);
-    final ctrl = Offset(206 + sway * .3, 186);
-    final end = Offset(188 + sway, 126);
+    const a = Offset(146, 186);
+    final ctrl = Offset(206 + sway * .3, 176);
+    final end = Offset(188 + sway, 118);
     const rings = 7;
     for (var i = 0; i <= 26; i++) {
       final t = i / 26;
@@ -166,8 +169,11 @@ class _PandaPainter extends CustomPainter {
     c.translate(100, 220);
     c.scale(1, breathe);
     c.translate(-100, -220);
-    c.drawOval(Rect.fromCenter(center: const Offset(100, 182), width: 124, height: 92), _fill(_P.fur));
-    c.drawOval(Rect.fromCenter(center: const Offset(100, 192), width: 72, height: 66), _fill(_P.limb));
+    // Feet, then a round sitting body, so Momo looks whole at any size.
+    c.drawOval(Rect.fromCenter(center: const Offset(74, 196), width: 32, height: 15), _fill(_P.limb));
+    c.drawOval(Rect.fromCenter(center: const Offset(126, 196), width: 32, height: 15), _fill(_P.limb));
+    c.drawOval(Rect.fromCenter(center: const Offset(100, 168), width: 122, height: 64), _fill(_P.fur));
+    c.drawOval(Rect.fromCenter(center: const Offset(100, 176), width: 66, height: 42), _fill(_P.limb));
     c.restore();
 
     // Arms.
@@ -188,8 +194,8 @@ class _PandaPainter extends CustomPainter {
         left = pi / 2 + 0.18;
         right = pi / 2 - 0.18;
     }
-    const ls = Offset(60, 154), rs = Offset(140, 154);
-    final len = mood == Mood.celebrate ? 48.0 : 36.0;
+    const ls = Offset(60, 150), rs = Offset(140, 150);
+    final len = mood == Mood.celebrate ? 46.0 : 32.0;
     final lp = ls + Offset(cos(left), sin(left)) * len;
     final rp = rs + Offset(cos(right), sin(right)) * len;
     c.drawLine(ls, lp, arm);
@@ -349,7 +355,7 @@ class _PandaPainter extends CustomPainter {
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(c, Offset(160 + t * 20 + sin(t * 6) * 4, 40 - t * 40));
+      tp.paint(c, Offset(156 + t * 18 + sin(t * 6) * 4, 56 - t * 36));
     }
   }
 

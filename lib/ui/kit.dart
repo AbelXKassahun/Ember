@@ -364,7 +364,7 @@ class FrequencyPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(
         spacing: 8,
         runSpacing: 8,
