@@ -1,0 +1,32 @@
+name: ember
+description: "Ember: habits and daily tasks, with Momo the red panda."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Urbanist
+      fonts:
+        - asset: assets/fonts/Urbanist-400.ttf
+          weight: 400
+        - asset: assets/fonts/Urbanist-500.ttf
+          weight: 500
+        - asset: assets/fonts/Urbanist-600.ttf
+          weight: 600
+        - asset: assets/fonts/Urbanist-700.ttf
+          weight: 700
+        - asset: assets/fonts/Urbanist-800.ttf
+          weight: 800

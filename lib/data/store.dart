@@ -1,0 +1,251 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../core/dates.dart';
+import 'bridge.dart';
+import 'models.dart';
+
+/// All app data lives here. Screens listen to it and redraw on change.
+class Store extends ChangeNotifier {
+  Store._();
+  static final Store i = Store._();
+
+  Settings settings = Settings();
+  List<Habit> habits = [];
+  List<Task> tasks = [];
+  bool loaded = false;
+  Timer? _saveTimer;
+
+  Future<void> load() async {
+    final raw = await Bridge.load();
+    _read(raw);
+    if (!settings.onboarded && const bool.fromEnvironment('DEMO')) seedDemo();
+    loaded = true;
+    notifyListeners();
+  }
+
+  /// Reads state again, after a widget or notification changed it.
+  Future<void> reload() async {
+    _read(await Bridge.load());
+    notifyListeners();
+  }
+
+  void _read(String? raw) {
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      settings = Settings.fromJson(j['settings'] ?? {});
+      habits = (j['habits'] as List? ?? []).map((e) => Habit.fromJson(e)).toList();
+      tasks = (j['tasks'] as List? ?? []).map((e) => Task.fromJson(e)).toList();
+    } catch (e) {
+      debugPrint('Bad saved state: $e');
+    }
+  }
+
+  String toJson() => jsonEncode({
+        'v': 1,
+        'settings': settings.toJson(),
+        'habits': habits.map((h) => h.toJson()).toList(),
+        'tasks': tasks.map((t) => t.toJson()).toList(),
+      });
+
+  void _commit() {
+    notifyListeners();
+    _saveTimer?.cancel();
+    _saveTimer = Timer(const Duration(milliseconds: 250), () => Bridge.save(toJson()));
+  }
+
+  Future<void> flush() async {
+    _saveTimer?.cancel();
+    await Bridge.save(toJson());
+  }
+
+  // ---------- settings ----------
+
+  void finishOnboarding({required String name, required String planTime, required List<Habit> picked}) {
+    settings
+      ..name = name
+      ..planTime = planTime
+      ..onboarded = true;
+    habits = [...habits, ...picked];
+    _commit();
+  }
+
+  void setPlanTime(String hm) {
+    settings.planTime = hm;
+    _commit();
+  }
+
+  void setName(String name) {
+    settings.name = name;
+    _commit();
+  }
+
+  // ---------- habits ----------
+
+  void saveHabit(Habit h) {
+    final i = habits.indexWhere((x) => x.id == h.id);
+    if (i == -1) {
+      habits.add(h);
+    } else {
+      habits[i] = h;
+    }
+    _commit();
+  }
+
+  void deleteHabit(String id) {
+    habits.removeWhere((h) => h.id == id);
+    _commit();
+  }
+
+  /// Ticks or unticks a habit. Returns the new streak when it was ticked.
+  int? toggleHabit(Habit h, DateTime day) {
+    final k = keyOf(day);
+    int? streak;
+    if (h.done.contains(k)) {
+      h.done.remove(k);
+    } else {
+      h.done.add(k);
+      streak = h.currentStreak();
+    }
+    _commit();
+    return streak;
+  }
+
+  List<Habit> dueOn(DateTime day) => habits.where((h) => h.isDue(day)).toList()
+    ..sort((a, b) => (Hm.tryParse(a.reminder)?.minutes ?? 9999).compareTo(Hm.tryParse(b.reminder)?.minutes ?? 9999));
+
+  // ---------- tasks ----------
+
+  void saveTask(Task t) {
+    final i = tasks.indexWhere((x) => x.id == t.id);
+    if (i == -1) {
+      tasks.add(t);
+    } else {
+      tasks[i] = t;
+    }
+    _commit();
+  }
+
+  void deleteTask(String id) {
+    tasks.removeWhere((t) => t.id == id);
+    _commit();
+  }
+
+  void toggleTask(Task t) {
+    t.done = !t.done;
+    _commit();
+  }
+
+  List<Task> tasksOn(DateTime day) {
+    final k = keyOf(day);
+    return tasks.where((t) => t.date == k).toList()
+      ..sort((a, b) => (Hm.tryParse(a.time)?.minutes ?? 9999).compareTo(Hm.tryParse(b.time)?.minutes ?? 9999));
+  }
+
+  // ---------- progress ----------
+
+  /// (done, total) for one day, habits and tasks together.
+  (int, int) score(DateTime day) {
+    var done = 0, total = 0;
+    for (final h in habits) {
+      if (h.isDue(day)) {
+        total++;
+        if (h.isDone(day)) done++;
+      } else if (h.isDone(day)) {
+        done++;
+        total++;
+      }
+    }
+    for (final t in tasksOn(day)) {
+      total++;
+      if (t.done) done++;
+    }
+    return (done, total);
+  }
+
+  double progress(DateTime day) {
+    final (d, t) = score(day);
+    return t == 0 ? 0 : d / t;
+  }
+
+  /// 0..4, for the git-style heatmap.
+  int heatLevel(DateTime day) {
+    final (d, t) = score(day);
+    if (t == 0 || d == 0) return 0;
+    final r = d / t;
+    if (r < 0.34) return 1;
+    if (r < 0.67) return 2;
+    if (r < 1) return 3;
+    return 4;
+  }
+
+  /// Days in a row where you did at least half of the day. Today counts once it gets there.
+  int dayStreak() {
+    var d = today();
+    if (progress(d) < 0.5) d = addDays(d, -1);
+    var n = 0;
+    for (var i = 0; i < 3650; i++) {
+      final (_, t) = score(d);
+      if (t == 0) {
+        d = addDays(d, -1);
+        if (d.isBefore(firstDay)) break;
+        continue;
+      }
+      if (progress(d) < 0.5) break;
+      n++;
+      d = addDays(d, -1);
+    }
+    return n;
+  }
+
+  DateTime get firstDay {
+    var first = today();
+    for (final h in habits) {
+      if (h.start.isBefore(first)) first = h.start;
+    }
+    for (final t in tasks) {
+      final d = parseKey(t.date);
+      if (d.isBefore(first)) first = d;
+    }
+    return first;
+  }
+
+  int get totalChecks => habits.fold(0, (s, h) => s + h.done.length) + tasks.where((t) => t.done).length;
+
+  // ---------- demo data for previews ----------
+
+  void seedDemo() {
+    final r = Random(7);
+    final t0 = today();
+    final start = keyOf(addDays(t0, -120));
+    Habit mk(String n, String e, int c, Set<int> days, String? rem, double p) {
+      final h = Habit(id: newId() + n, name: n, emoji: e, color: c, days: days, reminder: rem, created: start);
+      for (var i = 1; i < 120; i++) {
+        final d = addDays(t0, -i);
+        if (h.isDue(d) && r.nextDouble() < p * (0.6 + i / 300)) h.done.add(keyOf(d));
+      }
+      for (var i = 1; i < 6; i++) {
+        h.done.add(keyOf(addDays(t0, -i)));
+      }
+      return h;
+    }
+
+    settings = Settings(name: 'Abel', onboarded: true);
+    habits = [
+      mk('Drink water', '💧', 0, {1, 2, 3, 4, 5, 6, 7}, '08:00', .9),
+      mk('Meditate', '🧘', 1, {1, 2, 3, 4, 5, 6, 7}, '07:00', .7),
+      mk('Stretch', '🤸', 2, {1, 3, 5}, '18:00', .6),
+      mk('Read 10 pages', '📚', 3, {1, 2, 3, 4, 5}, '21:00', .5),
+    ];
+    habits[0].done.add(keyOf(t0));
+    tasks = [
+      Task(id: 'a', title: 'Ship the landing page', note: 'Hero + pricing', emoji: '🚀', date: keyOf(t0), time: '10:00', done: true),
+      Task(id: 'b', title: 'Call mom', emoji: '📞', color: 2, date: keyOf(t0), time: '13:30'),
+      Task(id: 'c', title: 'Gym, legs', emoji: '🏋️', color: 1, date: keyOf(t0), time: '18:30'),
+    ];
+  }
+}
