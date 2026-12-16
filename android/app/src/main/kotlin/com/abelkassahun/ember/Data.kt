@@ -261,6 +261,7 @@ object Palette {
     const val FAINT = 0xFF4C4A49.toInt()
     const val LINE = 0xFF2B2B2D.toInt()
     const val TRACK = 0xFF29292B.toInt()
+    const val RAISED = 0xFF2A2A2C.toInt()
     const val ORANGE = 0xFFF7782B.toInt()
     const val ON_ORANGE = 0xFF1A0C03.toInt()
     const val RUST = 0xFFE2603A.toInt()

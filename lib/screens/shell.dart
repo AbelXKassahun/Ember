@@ -10,6 +10,7 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../ui/kit.dart';
 import 'editors.dart';
+import 'habit_detail.dart';
 import 'plan.dart';
 import 'progress.dart';
 import 'today.dart';
@@ -58,6 +59,14 @@ class _ShellState extends State<Shell> {
         setState(() => tab = 1);
       case 'today':
         setState(() => tab = 0);
+      default:
+        // "habit:<id>" from a card on the Habit commits widget.
+        if (a.startsWith('habit:')) {
+          final id = a.substring(6);
+          if (Store.i.habits.any((h) => h.id == id)) {
+            Navigator.of(context).push(fadeRoute(HabitDetail(id: id)));
+          }
+        }
     }
   }
 

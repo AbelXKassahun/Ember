@@ -3,8 +3,8 @@
     <string name="app_name">Ember</string>
     <string name="w_today">Today</string>
     <string name="w_today_desc">Tick off today\'s tasks and habits</string>
-    <string name="w_pulse">Habit pulse</string>
-    <string name="w_pulse_desc">Streaks, and which habits are slipping</string>
-    <string name="w_momo">Momo</string>
-    <string name="w_momo_desc">Today\'s ring and your day streak</string>
+    <string name="w_pulse">Habit commits</string>
+    <string name="w_pulse_desc">Swipe through each habit\'s commit chart and streak</string>
+    <string name="w_momo">Day score</string>
+    <string name="w_momo_desc">Today\'s score ring and your day streak</string>
 </resources>

@@ -59,8 +59,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 20),
             const Label('Home screen widgets'),
             _WidgetTile('📋', 'Today', 'Tick tasks and habits right from home', 'today'),
-            _WidgetTile('🔥', 'Habit pulse', 'Streaks and who is slipping', 'pulse'),
-            _WidgetTile('', 'Momo', 'Today’s ring and your day streak', 'momo'),
+            _WidgetTile('🔥', 'Habit commits', 'Swipe through each habit’s chart and streak', 'pulse'),
+            _WidgetTile('', 'Day score', 'Today’s ring and your day streak', 'momo'),
             const SizedBox(height: 20),
             PrimaryButton('Turn on reminders', color: C.brown, icon: Icons.notifications_active_rounded, onTap: () async {
               final ok = await Bridge.askNotifications();

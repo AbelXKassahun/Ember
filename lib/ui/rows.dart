@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../core/dates.dart';
@@ -180,8 +182,8 @@ class SectionTitle extends StatelessWidget {
       );
 }
 
-/// A habit tile from the pin: dark until done, then it fills orange.
-/// The round button in the corner ticks it. Tap the rest to open it.
+/// A habit tile: dark until done, then it fills orange.
+/// Top right ticks it. Below: the streak and a git-style commit chart.
 class HabitTile extends StatelessWidget {
   final Habit habit;
   final DateTime day;
@@ -207,11 +209,9 @@ class HabitTile extends StatelessWidget {
     final sub = done ? C.onOrange.withValues(alpha: .6) : C.muted;
     final streak = habit.currentStreak();
     final slip = habit.slipping();
+    final bad = !done && streak == 0 && slip >= 2;
     final emoji = Text(habit.emoji, style: const TextStyle(fontSize: 22, height: 1.1));
-
-    final subtitle = streak > 0
-        ? '🔥 $streak day streak'
-        : (slip >= 2 ? 'Skipped $slip days' : habit.frequencyLabel);
+    final time = habit.reminder == null ? '' : ' · ${RoutineRow._short(habit.reminder!)}';
 
     return Pressable(
       onTap: onTap,
@@ -219,108 +219,212 @@ class HabitTile extends StatelessWidget {
       child: AnimatedContainer(
         duration: M.mid,
         curve: M.curve,
-        constraints: BoxConstraints(minHeight: wide ? 136 : 150),
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 16),
         decoration: BoxDecoration(color: done ? C.orange : C.card, borderRadius: BorderRadius.circular(26)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            heroTag == null ? emoji : Hero(tag: heroTag!, child: Material(type: MaterialType.transparency, child: emoji)),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: heroTag == null
+                  ? emoji
+                  : Hero(tag: heroTag!, child: Material(type: MaterialType.transparency, child: emoji)),
+            ),
             const Spacer(),
-            if (habit.reminder != null)
-              AnimatedDefaultTextStyle(
-                duration: M.mid,
-                style: T.tiny.copyWith(color: sub),
-                child: Text(RoutineRow._short(habit.reminder!)),
-              ),
+            _CheckButton(done: done, enabled: canCheck, onTap: onCheck),
           ]),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           AnimatedDefaultTextStyle(
             duration: M.mid,
             style: T.h3.copyWith(color: fg, fontWeight: FontWeight.w600, height: 1.15),
-            child: Text(habit.name, maxLines: wide ? 1 : 2, overflow: TextOverflow.ellipsis),
+            child: Text(habit.name, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
-          const SizedBox(height: 2),
-          AnimatedDefaultTextStyle(
-            duration: M.mid,
-            style: T.small.copyWith(
-              color: !done && streak == 0 && slip >= 2 ? C.rust : sub,
-              fontWeight: !done && slip >= 2 ? FontWeight.w600 : FontWeight.w500,
+          const SizedBox(height: 4),
+          // The streak, big, like the pin's numbers.
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            AnimatedDefaultTextStyle(
+              duration: M.mid,
+              style: T.big.copyWith(fontSize: 30, color: bad ? C.rust : fg),
+              child: Text(bad ? '−$slip' : '$streak'),
             ),
-            child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-          const Spacer(),
-          Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            if (wide) Expanded(child: _Last14(habit: habit, day: day, done: done)) else const Spacer(),
-            const SizedBox(width: 8),
-            Pressable(
-              onTap: canCheck ? onCheck : null,
-              scale: .8,
-              child: AnimatedContainer(
+            const SizedBox(width: 6),
+            Expanded(
+              child: AnimatedDefaultTextStyle(
                 duration: M.mid,
-                curve: Curves.easeOutBack,
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: done ? C.onOrange.withValues(alpha: .12) : C.raised,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: done ? C.onOrange.withValues(alpha: .25) : C.line),
-                ),
-                child: AnimatedSwitcher(
-                  duration: M.mid,
-                  switchInCurve: Curves.easeOutBack,
-                  transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-                  child: done
-                      ? const Icon(Icons.check_rounded, key: ValueKey(1), color: C.onOrange, size: 20)
-                      : Container(
-                          key: const ValueKey(0),
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: canCheck ? C.orange : C.faint,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
+                style: T.small.copyWith(color: bad ? C.rust : sub, fontWeight: FontWeight.w600),
+                child: Text(
+                  bad ? 'days skipped$time' : 'day streak$time',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ),
           ]),
+          const SizedBox(height: 10),
+          CommitGrid(
+            habit: habit,
+            day: day,
+            cell: wide ? 9 : 8,
+            on: done ? C.onOrange : HabitColor.of(habit.color).strong,
+            off: done ? C.onOrange.withValues(alpha: .14) : C.track,
+          ),
         ]),
       ),
     );
   }
 }
 
-/// Last 14 days as small dots, newest on the right.
-class _Last14 extends StatelessWidget {
-  final Habit habit;
-  final DateTime day;
-  final bool done;
-  const _Last14({required this.habit, required this.day, required this.done});
+class _CheckButton extends StatelessWidget {
+  final bool done, enabled;
+  final VoidCallback onTap;
+  const _CheckButton({required this.done, required this.enabled, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    final on = done ? C.onOrange : C.orange;
-    final off = done ? C.onOrange.withValues(alpha: .15) : C.track;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
-      child: Row(children: [
-        for (var i = 13; i >= 0; i--) ...[
-          Flexible(
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: AnimatedContainer(
-                duration: M.mid,
-                constraints: const BoxConstraints(maxWidth: 12),
-                decoration: BoxDecoration(
-                  color: habit.isDone(addDays(day, -i)) ? on : off,
-                  borderRadius: BorderRadius.circular(3),
-                ),
+  Widget build(BuildContext context) => Pressable(
+        onTap: enabled ? onTap : null,
+        scale: .8,
+        child: AnimatedContainer(
+          duration: M.mid,
+          curve: Curves.easeOutBack,
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: done ? C.onOrange.withValues(alpha: .12) : C.raised,
+            shape: BoxShape.circle,
+            border: Border.all(color: done ? C.onOrange.withValues(alpha: .25) : C.line),
+          ),
+          child: AnimatedSwitcher(
+            duration: M.mid,
+            switchInCurve: Curves.easeOutBack,
+            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+            child: done
+                ? const Icon(Icons.check_rounded, key: ValueKey(1), color: C.onOrange, size: 20)
+                : Container(
+                    key: const ValueKey(0),
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(color: enabled ? C.orange : C.faint, shape: BoxShape.circle),
+                  ),
+          ),
+        ),
+      );
+}
+
+/// Git-style commit chart for one habit: weeks as columns, Mon..Sun as rows.
+/// Fits as many weeks as the width allows, ending with this week.
+/// Done = [on]. Due but missed = [off]. Not due = a small dot.
+class CommitGrid extends StatelessWidget {
+  final Habit habit;
+  final DateTime? day;
+  final double cell, gap;
+  final Color on, off;
+  final ValueChanged<DateTime>? onTap;
+
+  const CommitGrid({
+    super.key,
+    required this.habit,
+    this.day,
+    this.cell = 9,
+    this.gap = 3,
+    this.on = C.orange,
+    this.off = C.track,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, box) {
+        final weeks = max(1, ((box.maxWidth + gap) / (cell + gap)).floor());
+        final now = today();
+        final firstMonday = addDays(now, -(now.weekday - 1) - (weeks - 1) * 7);
+        final size = Size(weeks * (cell + gap) - gap, 7 * (cell + gap) - gap);
+        return GestureDetector(
+          onTapUp: onTap == null
+              ? null
+              : (e) {
+                  final w = (e.localPosition.dx / (cell + gap)).floor();
+                  final d = (e.localPosition.dy / (cell + gap)).floor();
+                  final hit = addDays(firstMonday, w * 7 + d);
+                  if (w >= 0 && w < weeks && d >= 0 && d < 7 && !hit.isAfter(now)) onTap!(hit);
+                },
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 700),
+            builder: (_, t, _) => CustomPaint(
+              size: size,
+              painter: _CommitPainter(
+                habit: habit,
+                weeks: weeks,
+                firstMonday: firstMonday,
+                now: now,
+                selected: day,
+                cell: cell,
+                gap: gap,
+                on: on,
+                off: off,
+                t: t,
               ),
             ),
           ),
-          if (i > 0) const SizedBox(width: 4),
-        ],
-      ]),
-    );
+        );
+      });
+}
+
+class _CommitPainter extends CustomPainter {
+  final Habit habit;
+  final int weeks;
+  final DateTime firstMonday, now;
+  final DateTime? selected;
+  final double cell, gap, t;
+  final Color on, off;
+
+  _CommitPainter({
+    required this.habit,
+    required this.weeks,
+    required this.firstMonday,
+    required this.now,
+    required this.selected,
+    required this.cell,
+    required this.gap,
+    required this.on,
+    required this.off,
+    required this.t,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = Radius.circular(cell * .28);
+    final fill = Paint();
+    for (var w = 0; w < weeks; w++) {
+      // Columns fade in left to right.
+      final a = ((t * (weeks + 4) - w) / 4).clamp(0.0, 1.0);
+      if (a == 0) continue;
+      for (var d = 0; d < 7; d++) {
+        final dayAt = addDays(firstMonday, w * 7 + d);
+        if (dayAt.isAfter(now)) continue;
+        final rect = Rect.fromLTWH(w * (cell + gap), d * (cell + gap), cell, cell);
+        if (habit.isDone(dayAt)) {
+          fill.color = on.withValues(alpha: on.a * a);
+          canvas.drawRRect(RRect.fromRectAndRadius(rect, r), fill);
+        } else if (dayAt.isBefore(habit.start) || !habit.isDue(dayAt)) {
+          fill.color = off.withValues(alpha: off.a * a);
+          canvas.drawCircle(rect.center, cell * .16, fill);
+        } else {
+          fill.color = off.withValues(alpha: off.a * a);
+          canvas.drawRRect(RRect.fromRectAndRadius(rect, r), fill);
+        }
+        if (selected != null && sameDay(dayAt, selected!)) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(rect.inflate(1.2), Radius.circular(cell * .34)),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2
+              ..color = on.withValues(alpha: .7 * a),
+          );
+        }
+      }
+    }
   }
+
+  @override
+  bool shouldRepaint(covariant _CommitPainter o) =>
+      true; // habit data changes in place, so always repaint (cheap).
 }

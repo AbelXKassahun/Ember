@@ -3,31 +3,8 @@
     android:id="@+id/row"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:paddingTop="3dp" android:paddingBottom="3dp">
-    <LinearLayout android:id="@+id/box"
+    <ImageView android:id="@+id/img"
         android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="horizontal" android:gravity="center_vertical"
-        android:background="@drawable/widget_item_bg"
-        android:paddingStart="14dp" android:paddingEnd="8dp" android:paddingTop="8dp" android:paddingBottom="8dp">
-        <TextView android:id="@+id/emoji"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:textSize="18sp" />
-        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-            android:layout_weight="1" android:layout_marginStart="12dp" android:orientation="vertical">
-            <TextView android:id="@+id/title"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:singleLine="true" android:ellipsize="end"
-                android:textSize="14sp" android:textColor="@color/ink" android:fontFamily="@font/urbanist_bold" />
-            <TextView android:id="@+id/sub"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:singleLine="true" android:ellipsize="end"
-                android:textSize="11sp" android:textColor="@color/muted" android:fontFamily="@font/urbanist_medium" />
-        </LinearLayout>
-        <TextView android:id="@+id/time"
-            android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginStart="6dp" android:layout_marginEnd="8dp"
-            android:textSize="11sp" android:textColor="@color/muted" android:fontFamily="@font/urbanist_medium" />
-        <ImageView android:id="@+id/check"
-            android:layout_width="30dp" android:layout_height="30dp"
-            android:src="@drawable/check_off" android:contentDescription="Done" />
-    </LinearLayout>
+        android:adjustViewBounds="true" android:scaleType="fitCenter"
+        android:contentDescription="Habit or task" />
 </FrameLayout>

@@ -421,18 +421,16 @@ class _HabitGrid extends StatelessWidget {
     final rows = <Widget>[];
     var i = 0;
     if (habits.length.isOdd) {
-      rows.add(IntrinsicHeight(child: _tile(0, wide: true)));
+      rows.add(_tile(0, wide: true));
       i = 1;
     }
     for (; i < habits.length; i += 2) {
-      // Same height for both tiles, even when one name wraps.
-      rows.add(IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Expanded(child: _tile(i)),
-          const SizedBox(width: 10),
-          Expanded(child: _tile(i + 1)),
-        ]),
-      ));
+      // Names are one line, so both tiles come out the same height.
+      rows.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: _tile(i)),
+        const SizedBox(width: 10),
+        Expanded(child: _tile(i + 1)),
+      ]));
     }
     return Column(children: [
       for (var r = 0; r < rows.length; r++) ...[if (r > 0) const SizedBox(height: 10), rows[r]],

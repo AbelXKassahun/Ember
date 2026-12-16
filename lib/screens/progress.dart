@@ -5,9 +5,9 @@ import '../core/theme.dart';
 import '../data/store.dart';
 import '../ui/charts.dart';
 import '../ui/kit.dart';
-import '../ui/panda.dart';
 import 'habit_detail.dart';
 import 'settings.dart';
+import '../ui/rows.dart';
 
 class Progress extends StatelessWidget {
   const Progress({super.key});
@@ -146,6 +146,7 @@ class _Stat extends StatelessWidget {
       ]);
 }
 
+/// One card per habit: name, streak, and its commit chart.
 class _StreakRow extends StatelessWidget {
   final String id;
   const _StreakRow({required this.id});
@@ -154,52 +155,36 @@ class _StreakRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = Store.i.habits.firstWhere((x) => x.id == id);
     final cur = h.currentStreak(), best = h.bestStreak(), slip = h.slipping();
+    final bad = cur == 0 && slip >= 2;
     final col = HabitColor.of(h.color);
-    // Bar shows how close you are to your best.
-    final toBest = best == 0 ? 0.0 : cur / best;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Pressable(
         onTap: () => Navigator.of(context).push(fadeRoute(HabitDetail(id: id))),
+        scale: .97,
         child: Box(
-          padding: const EdgeInsets.all(14),
-          radius: 20,
-          child: Row(children: [
-            Hero(tag: 'habit-$id', child: EmojiTile(h.emoji, bg: col.soft, size: 44)),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(h.name, style: T.label, maxLines: 1, overflow: TextOverflow.ellipsis),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: toBest),
-                    duration: const Duration(milliseconds: 900),
-                    curve: Curves.easeOutCubic,
-                    builder: (_, v, _) => LinearProgressIndicator(
-                      value: v,
-                      minHeight: 6,
-                      backgroundColor: C.line,
-                      color: col.strong,
-                    ),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+          radius: 24,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(h.name, style: T.h3, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 2),
+                  Text(
+                    bad ? 'Skipped $slip days · best $best' : 'Best $best · ${(h.rate() * 100).round()}% last 30 days',
+                    style: T.small.copyWith(color: bad ? C.rust : C.muted),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  slip >= 2 ? 'Skipped $slip days · best $best' : 'Best $best days',
-                  style: T.tiny.copyWith(color: slip >= 2 ? C.rust : C.muted),
-                ),
+                ]),
+              ),
+              const SizedBox(width: 10),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                CountUp(bad ? slip : cur, style: T.big.copyWith(fontSize: 32, color: bad ? C.rust : col.strong)),
+                Text(bad ? 'DAYS SKIPPED' : 'DAY STREAK', style: T.caps),
               ]),
-            ),
-            const SizedBox(width: 12),
-            if (slip >= 3)
-              const Panda(size: 44, body: false, mood: Mood.sad)
-            else
-              Column(children: [
-                Flame(size: 30, lit: cur > 0),
-                Text('$cur', style: T.label.copyWith(color: cur > 0 ? C.orange : C.muted, fontWeight: FontWeight.w800)),
-              ]),
+            ]),
+            const SizedBox(height: 12),
+            CommitGrid(habit: h, cell: 11, gap: 3, on: col.strong),
           ]),
         ),
       ),

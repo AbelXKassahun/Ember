@@ -5,6 +5,5 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="1800000"
     android:initialLayout="@layout/widget_momo"
-    android:previewImage="@drawable/momo_party"
     android:description="@string/w_momo_desc"
     android:widgetCategory="home_screen" />
