@@ -3,14 +3,8 @@
     android:id="@+id/root"
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:background="@drawable/widget_bg">
-    <!-- One full-size page per habit. Swipe up and down to move between them. -->
-    <ListView android:id="@+id/stack"
+    <!-- One habit at a time. Tap to flip to the next one. -->
+    <ImageView android:id="@+id/page"
         android:layout_width="match_parent" android:layout_height="match_parent"
-        android:divider="@null" android:dividerHeight="0dp"
-        android:scrollbars="none" android:overScrollMode="never"
-        android:listSelector="@android:color/transparent" />
-    <ImageView android:id="@+id/empty"
-        android:layout_width="match_parent" android:layout_height="match_parent"
-        android:scaleType="fitCenter" android:visibility="gone"
-        android:contentDescription="No habits yet" />
+        android:scaleType="fitCenter" android:contentDescription="Habit commit chart" />
 </FrameLayout>

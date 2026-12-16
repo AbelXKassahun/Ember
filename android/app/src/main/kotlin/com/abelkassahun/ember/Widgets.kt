@@ -224,32 +224,56 @@ class PulseWidget : AppWidgetProvider() {
 
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) = update(ctx)
 
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == ACTION_FLIP) {
+            val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
+            val prefs = pages(ctx)
+            prefs.edit().putInt("page_$id", prefs.getInt("page_$id", 0) + 1).apply()
+            update(ctx)
+            return
+        }
+        super.onReceive(ctx, intent)
+    }
+
+    override fun onDeleted(ctx: Context, ids: IntArray) {
+        val e = pages(ctx).edit()
+        for (id in ids) e.remove("page_$id")
+        e.apply()
+    }
+
     companion object {
+        const val ACTION_FLIP = "com.abelkassahun.ember.FLIP"
+
+        /** Which habit each widget shows, kept apart from the app's own data. */
+        private fun pages(ctx: Context) = ctx.getSharedPreferences("ember_widget_pages", Context.MODE_PRIVATE)
+
         fun update(ctx: Context) {
             val ids = Widgets.ids(ctx, PulseWidget::class.java)
             if (ids.isEmpty()) return
             val mgr = AppWidgetManager.getInstance(ctx)
-            val s = Data.load(ctx)
+            // Slipping habits first, so the ones you are dodging come up first.
+            val habits = Data.load(ctx).habits.sortedWith(
+                compareByDescending<Habit> { it.currentStreak() == 0 && it.slipping() >= 2 }.thenByDescending { it.currentStreak() },
+            )
             for (id in ids) {
                 val (w, h) = Widgets.sizeDp(ctx, id, 350f, 180f)
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_pulse)
-                rv.setViewVisibility(R.id.empty, if (s.habits.isEmpty()) View.VISIBLE else View.GONE)
-                rv.setImageViewBitmap(R.id.empty, Draw.note(ctx, w, h, "Add your first habit in Ember", Palette.BG))
-                rv.setRemoteAdapter(R.id.stack, Widgets.listIntent(ctx, "habits", id))
-                rv.setPendingIntentTemplate(
-                    R.id.stack,
-                    PendingIntent.getActivity(
-                        ctx, 21,
-                        Intent(ctx, MainActivity::class.java)
-                            .putExtra(MainActivity.EXTRA_ACTION, "progress")
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-                    ),
-                )
-                rv.setOnClickPendingIntent(R.id.empty, Widgets.openApp(ctx, "addHabit", 23))
+                if (habits.isEmpty()) {
+                    rv.setImageViewBitmap(R.id.page, Draw.note(ctx, w, h, "Add your first habit in Ember", Palette.BG))
+                    rv.setOnClickPendingIntent(R.id.root, Widgets.openApp(ctx, "addHabit", 23))
+                } else {
+                    val i = Math.floorMod(pages(ctx).getInt("page_$id", 0), habits.size)
+                    rv.setImageViewBitmap(R.id.page, card(ctx, w, h, habits[i], i, habits.size))
+                    val flip = Intent(ctx, PulseWidget::class.java)
+                        .setAction(ACTION_FLIP)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+                    rv.setOnClickPendingIntent(
+                        R.id.root,
+                        PendingIntent.getBroadcast(ctx, 200 + id, flip, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE),
+                    )
+                }
                 mgr.updateAppWidget(id, rv)
             }
-            mgr.notifyAppWidgetViewDataChanged(ids, R.id.stack)
         }
 
         /**
@@ -277,7 +301,7 @@ class PulseWidget : AppWidgetProvider() {
 
             // Left: page, name, small facts.
             val caps = Draw.paint(Draw.bold(ctx), 9.5f, Palette.MUTED, 0.1f)
-            Draw.text(c, if (count > 1) "${index + 1} OF $count  ·  SWIPE" else "HABIT", 0f, 8f, caps)
+            Draw.text(c, if (count > 1) "${index + 1} OF $count  ·  TAP FOR NEXT" else "HABIT", 0f, 8f, caps)
             Draw.text(c, habit.name, 0f, 29f, Draw.paint(Draw.bold(ctx), 18f, Palette.INK), iw - rightW)
             val facts = "best ${habit.bestStreak()} · ${(habit.rate() * 100).toInt()}% last 30 days"
             Draw.text(c, facts, 0f, 46f, Draw.paint(Draw.medium(ctx), 11f, Palette.MUTED), iw - rightW)
@@ -344,7 +368,7 @@ class MomoWidget : AppWidgetProvider() {
     }
 }
 
-// ======================= Rows for Today, cards for Habits =======================
+// ======================= Rows for the Today widget =======================
 
 class WidgetListService : RemoteViewsService() {
     override fun onGetViewFactory(intent: Intent): RemoteViewsFactory = RowFactory(
@@ -359,7 +383,6 @@ class RowFactory(private val ctx: Context, private val kind: String, private val
     private class Row(val kind: String, val id: String, val title: String, val sub: String, val bad: Boolean, val done: Boolean)
 
     private var rows = listOf<Row>()
-    private var habits = listOf<Habit>()
 
     override fun onCreate() {}
     override fun onDestroy() {}
@@ -367,13 +390,6 @@ class RowFactory(private val ctx: Context, private val kind: String, private val
     override fun onDataSetChanged() {
         val s = Data.load(ctx)
         val today = LocalDate.now()
-        if (kind == "habits") {
-            // Slipping habits first, so the ones you are dodging come up first.
-            habits = s.habits.sortedWith(
-                compareByDescending<Habit> { it.currentStreak() == 0 && it.slipping() >= 2 }.thenByDescending { it.currentStreak() },
-            )
-            return
-        }
         val hs = s.dueOn(today).map { h ->
             val streak = h.currentStreak()
             val slip = h.slipping()
@@ -392,20 +408,9 @@ class RowFactory(private val ctx: Context, private val kind: String, private val
         rows = (hs + ts).sortedBy { it.done }
     }
 
-    override fun getCount() = if (kind == "habits") habits.size else rows.size
+    override fun getCount() = rows.size
 
-    override fun getViewAt(position: Int): RemoteViews =
-        if (kind == "habits") habitCard(position) else todayRow(position)
-
-    private fun habitCard(i: Int): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, R.layout.widget_habit_card)
-        val h = habits.getOrNull(i) ?: return rv
-        val (w, hgt) = Widgets.sizeDp(ctx, widgetId, 350f, 180f)
-        // One page = the whole widget, so each habit fills it.
-        rv.setImageViewBitmap(R.id.img, PulseWidget.card(ctx, w, hgt, h, i, habits.size))
-        rv.setOnClickFillInIntent(R.id.card, Intent().putExtra(MainActivity.EXTRA_ACTION, "habit:${h.id}"))
-        return rv
-    }
+    override fun getViewAt(position: Int): RemoteViews = todayRow(position)
 
     private fun todayRow(i: Int): RemoteViews {
         val rv = RemoteViews(ctx.packageName, R.layout.widget_today_item)
@@ -458,8 +463,7 @@ class RowFactory(private val ctx: Context, private val kind: String, private val
     override fun getLoadingView(): RemoteViews? = null
     override fun getViewTypeCount() = 1
     override fun getItemId(position: Int): Long =
-        if (kind == "habits") habits.getOrNull(position)?.id?.hashCode()?.toLong() ?: position.toLong()
-        else rows.getOrNull(position)?.let { (it.kind + it.id).hashCode().toLong() } ?: position.toLong()
+        rows.getOrNull(position)?.let { (it.kind + it.id).hashCode().toLong() } ?: position.toLong()
 
     override fun hasStableIds() = true
 }
