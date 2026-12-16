@@ -404,7 +404,7 @@ class _IdeaCard extends StatelessWidget {
                   width: 24,
                   height: 24,
                   decoration: BoxDecoration(color: col.strong, shape: BoxShape.circle),
-                  child: const Icon(Icons.check_rounded, color: Colors.white, size: 16),
+                  child: const Icon(Icons.check_rounded, color: C.onOrange, size: 16),
                 ),
               ),
             ),

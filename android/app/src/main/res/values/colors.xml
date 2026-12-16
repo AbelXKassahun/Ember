@@ -1,12 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#F6F1EC</color>
-    <color name="card">#FFFFFF</color>
-    <color name="ink">#2B2420</color>
-    <color name="muted">#9A918B</color>
-    <color name="faint">#C9C0B9</color>
-    <color name="line">#EDE5DE</color>
-    <color name="orange">#F47A20</color>
-    <color name="brown">#5B2A0F</color>
+    <color name="bg">#0B0B0C</color>
+    <color name="widget_bg">#111113</color>
+    <color name="card">#1E1E20</color>
+    <color name="raised">#2A2A2C</color>
+    <color name="ink">#F4F1EE</color>
+    <color name="muted">#8D8A88</color>
+    <color name="faint">#4C4A49</color>
+    <color name="line">#2B2B2D</color>
+    <color name="orange">#F7782B</color>
+    <color name="on_orange">#1A0C03</color>
+    <color name="rust">#E2603A</color>
+    <color name="brown">#F7782B</color>
     <color name="ic_launcher_bg">#FFD8BE</color>
 </resources>

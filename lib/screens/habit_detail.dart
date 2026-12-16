@@ -79,7 +79,7 @@ class HabitDetail extends StatelessWidget {
                             borderRadius: BorderRadius.circular(22),
                           ),
                           child: Text(todayDone ? 'Done ✓' : 'Do it',
-                              style: T.button.copyWith(color: todayDone ? C.ink : Colors.white)),
+                              style: T.button.copyWith(color: todayDone ? C.ink : C.onOrange)),
                         ),
                       ),
                     ]),

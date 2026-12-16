@@ -146,7 +146,8 @@ class _Nav extends StatelessWidget {
       decoration: BoxDecoration(
         color: C.card,
         borderRadius: BorderRadius.circular(30),
-        boxShadow: [BoxShadow(color: C.ink.withValues(alpha: .06), blurRadius: 24, offset: const Offset(0, 8))],
+        border: Border.all(color: C.line, width: 1.5),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .5), blurRadius: 24, offset: const Offset(0, 8))],
       ),
       child: Stack(children: [
         AnimatedPositioned(
@@ -155,7 +156,7 @@ class _Nav extends StatelessWidget {
           left: tab * 56.0,
           top: 0,
           bottom: 0,
-          child: Container(width: 48, decoration: const BoxDecoration(color: C.ink, shape: BoxShape.circle)),
+          child: Container(width: 48, decoration: const BoxDecoration(color: C.orange, shape: BoxShape.circle)),
         ),
         Row(children: [
           for (var i = 0; i < icons.length; i++)
@@ -169,7 +170,7 @@ class _Nav extends StatelessWidget {
                   height: 48,
                   child: AnimatedSwitcher(
                     duration: M.fast,
-                    child: Icon(icons[i], key: ValueKey(tab == i), color: tab == i ? Colors.white : C.muted, size: 22),
+                    child: Icon(icons[i], key: ValueKey(tab == i), color: tab == i ? C.onOrange : C.muted, size: 22),
                   ),
                 ),
               ),
@@ -203,7 +204,8 @@ class _Fab extends StatelessWidget {
               decoration: BoxDecoration(
                 color: C.card,
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: [BoxShadow(color: C.ink.withValues(alpha: .08), blurRadius: 16, offset: const Offset(0, 6))],
+                border: Border.all(color: C.line),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .5), blurRadius: 16, offset: const Offset(0, 6))],
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Icon(icon, size: 18, color: C.orange),
@@ -238,15 +240,16 @@ class _Fab extends StatelessWidget {
           width: 60,
           height: 60,
           decoration: BoxDecoration(
-            color: C.brown,
+            color: C.raised,
             shape: BoxShape.circle,
-            boxShadow: [BoxShadow(color: C.brown.withValues(alpha: .35), blurRadius: 18, offset: const Offset(0, 8))],
+            border: Border.all(color: C.line, width: 1.5),
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .5), blurRadius: 18, offset: const Offset(0, 8))],
           ),
           child: AnimatedRotation(
             duration: M.mid,
             curve: Curves.easeOutBack,
             turns: open ? .125 : 0,
-            child: const Icon(Icons.add_rounded, color: Colors.white, size: 30),
+            child: const Icon(Icons.add_rounded, color: C.ink, size: 30),
           ),
         ),
       ),

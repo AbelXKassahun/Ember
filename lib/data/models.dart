@@ -192,13 +192,17 @@ class Settings {
   String planTime;
   bool onboarded;
 
-  Settings({this.name = '', this.planTime = '21:30', this.onboarded = false});
+  /// One line on the big orange card, like "to become happier".
+  String mission;
+
+  Settings({this.name = '', this.planTime = '21:30', this.onboarded = false, this.mission = ''});
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
         name: j['name'] ?? '',
         planTime: j['planTime'] ?? '21:30',
         onboarded: j['onboarded'] ?? false,
+        mission: j['mission'] ?? '',
       );
 
-  Map<String, dynamic> toJson() => {'name': name, 'planTime': planTime, 'onboarded': onboarded};
+  Map<String, dynamic> toJson() => {'name': name, 'planTime': planTime, 'onboarded': onboarded, 'mission': mission};
 }

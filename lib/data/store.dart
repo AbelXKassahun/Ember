@@ -84,6 +84,26 @@ class Store extends ChangeNotifier {
     _commit();
   }
 
+  void setMission(String mission) {
+    settings.mission = mission;
+    _commit();
+  }
+
+  /// Average of the days that had something due, over the last [span] days.
+  double average({int span = 30}) {
+    final t = today();
+    var sum = 0.0, n = 0;
+    for (var i = 0; i < span; i++) {
+      final d = addDays(t, -i);
+      if (d.isBefore(firstDay)) break;
+      final (_, total) = score(d);
+      if (total == 0) continue;
+      sum += progress(d);
+      n++;
+    }
+    return n == 0 ? 0 : sum / n;
+  }
+
   // ---------- habits ----------
 
   void saveHabit(Habit h) {

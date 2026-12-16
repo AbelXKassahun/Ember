@@ -13,6 +13,11 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.net.Uri
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.view.View
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import java.time.LocalDate
@@ -52,61 +57,33 @@ object Widgets {
 
     // ---------------- bitmaps ----------------
 
-    fun ring(ctx: Context, progress: Float, sizeDp: Int = 120): Bitmap {
+    fun ring(
+        ctx: Context,
+        progress: Float,
+        sizeDp: Int = 120,
+        strokeDp: Float = 12f,
+        color: Int = Palette.ORANGE,
+        fill: Int? = Palette.CARD,
+    ): Bitmap {
         val d = ctx.resources.displayMetrics.density
         val size = (sizeDp * d).toInt()
-        val stroke = 12 * d
+        val stroke = strokeDp * d
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val r = RectF(stroke / 2, stroke / 2, size - stroke / 2, size - stroke / 2)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.color = Palette.CARD
-        c.drawOval(r, p)
+        if (fill != null) {
+            p.color = fill
+            c.drawOval(r, p)
+        }
         p.style = Paint.Style.STROKE
         p.strokeWidth = stroke
-        p.color = 0xFFF1EAE4.toInt()
+        p.color = Palette.TRACK
         c.drawOval(r, p)
         if (progress > 0f) {
-            p.color = Palette.ORANGE
+            p.color = color
             p.strokeCap = Paint.Cap.ROUND
             c.drawArc(r, -90f, 360f * progress.coerceAtMost(1f), false, p)
-        }
-        return bmp
-    }
-
-    /** Last 14 days for one habit, oldest on the left. */
-    fun dots(ctx: Context, h: Habit, days: Int = 14): Bitmap {
-        val d = ctx.resources.displayMetrics.density
-        val cell = 8 * d
-        val gap = 3 * d
-        val w = (days * cell + (days - 1) * gap).toInt()
-        val bmp = Bitmap.createBitmap(w, cell.toInt() + 1, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val today = LocalDate.now()
-        for (i in 0 until days) {
-            val day = today.minusDays((days - 1 - i).toLong())
-            val x = i * (cell + gap)
-            val rect = RectF(x, 0f, x + cell, cell)
-            when {
-                h.isDone(day) -> {
-                    p.style = Paint.Style.FILL; p.color = Palette.strong(h.color)
-                    c.drawRoundRect(rect, 2.5f * d, 2.5f * d, p)
-                }
-                day.isBefore(h.created) || !h.isDue(day) -> {
-                    p.style = Paint.Style.FILL; p.color = Palette.FAINT
-                    c.drawCircle(rect.centerX(), rect.centerY(), 1.3f * d, p)
-                }
-                day == today -> {
-                    p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f * d; p.color = Palette.FAINT
-                    rect.inset(0.6f * d, 0.6f * d)
-                    c.drawRoundRect(rect, 2.5f * d, 2.5f * d, p)
-                }
-                else -> {
-                    p.style = Paint.Style.FILL; p.color = Palette.HEAT0
-                    c.drawRoundRect(rect, 2.5f * d, 2.5f * d, p)
-                }
-            }
         }
         return bmp
     }
@@ -125,11 +102,18 @@ class TodayWidget : AppWidgetProvider() {
             val s = Data.load(ctx)
             val today = LocalDate.now()
             val (done, total) = s.score(today)
-            val date = today.format(DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault()))
+            val date = today.format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.getDefault())).uppercase(Locale.getDefault())
+            val count = SpannableString(if (total == 0) "0" else "$done/$total").apply {
+                val slash = indexOf('/')
+                if (slash >= 0) {
+                    setSpan(ForegroundColorSpan(Palette.MUTED), slash, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(RelativeSizeSpan(0.7f), slash, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
+            }
             for (id in ids) {
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_today)
                 rv.setTextViewText(R.id.date, date)
-                rv.setTextViewText(R.id.count, if (total == 0) "" else "$done/$total")
+                rv.setTextViewText(R.id.count, count)
                 rv.setProgressBar(R.id.bar, 100, if (total == 0) 0 else done * 100 / total, false)
                 rv.setImageViewResource(R.id.empty_face, if (total > 0 && done == total) R.drawable.momo_party else R.drawable.momo_sleepy)
                 rv.setTextViewText(R.id.empty_text, if (total > 0 && done == total) "All done. Nice!" else "Nothing for today")
@@ -163,26 +147,40 @@ class PulseWidget : AppWidgetProvider() {
             val mgr = AppWidgetManager.getInstance(ctx)
             val s = Data.load(ctx)
             val streak = s.dayStreak()
+            // Slipping habits first, so the ones you are dodging stay in sight.
+            val top = s.habits
+                .sortedWith(compareByDescending<Habit> { it.slipping() >= 2 }.thenByDescending { it.currentStreak() })
+                .take(4)
+            val slots = arrayOf(
+                intArrayOf(R.id.slot0, R.id.ring0, R.id.emoji0, R.id.num0, R.id.name0),
+                intArrayOf(R.id.slot1, R.id.ring1, R.id.emoji1, R.id.num1, R.id.name1),
+                intArrayOf(R.id.slot2, R.id.ring2, R.id.emoji2, R.id.num2, R.id.name2),
+                intArrayOf(R.id.slot3, R.id.ring3, R.id.emoji3, R.id.num3, R.id.name3),
+            )
             for (id in ids) {
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_pulse)
-                rv.setTextViewText(R.id.streak, "🔥 $streak")
-                rv.setRemoteAdapter(R.id.list, Widgets.listIntent(ctx, "pulse", id))
-                rv.setEmptyView(R.id.list, R.id.empty)
-                rv.setPendingIntentTemplate(
-                    R.id.list,
-                    PendingIntent.getActivity(
-                        ctx, 21,
-                        Intent(ctx, MainActivity::class.java)
-                            .putExtra(MainActivity.EXTRA_ACTION, "progress")
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-                    ),
-                )
-                rv.setOnClickPendingIntent(R.id.header, Widgets.openApp(ctx, "progress", 22))
+                rv.setTextViewText(R.id.streak, "$streak DAY STREAK")
+                rv.setViewVisibility(R.id.empty, if (top.isEmpty()) View.VISIBLE else View.GONE)
+                rv.setViewVisibility(R.id.slots, if (top.isEmpty()) View.GONE else View.VISIBLE)
+                for ((i, ids5) in slots.withIndex()) {
+                    val h = top.getOrNull(i)
+                    rv.setViewVisibility(ids5[0], if (h == null) View.GONE else View.VISIBLE)
+                    if (h == null) continue
+                    val slip = h.slipping()
+                    val bad = h.currentStreak() == 0 && slip >= 2
+                    rv.setImageViewBitmap(
+                        ids5[1],
+                        Widgets.ring(ctx, h.rate(), sizeDp = 58, strokeDp = 5f, color = if (bad) Palette.RUST else Palette.ORANGE, fill = null),
+                    )
+                    rv.setTextViewText(ids5[2], h.emoji)
+                    rv.setTextViewText(ids5[3], if (bad) "−$slip" else "${h.currentStreak()}")
+                    rv.setTextColor(ids5[3], if (bad) Palette.RUST else Palette.INK)
+                    rv.setTextViewText(ids5[4], h.name)
+                }
+                rv.setOnClickPendingIntent(R.id.root, Widgets.openApp(ctx, "progress", 22))
                 rv.setOnClickPendingIntent(R.id.empty, Widgets.openApp(ctx, "addHabit", 23))
                 mgr.updateAppWidget(id, rv)
             }
-            mgr.notifyAppWidgetViewDataChanged(ids, R.id.list)
         }
     }
 }
@@ -216,7 +214,7 @@ class MomoWidget : AppWidgetProvider() {
             }
             for (id in ids) {
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_momo)
-                rv.setImageViewBitmap(R.id.ring, Widgets.ring(ctx, p))
+                rv.setImageViewBitmap(R.id.ring, Widgets.ring(ctx, p, strokeDp = 10f))
                 rv.setImageViewResource(R.id.face, face)
                 rv.setTextViewText(R.id.line, line)
                 rv.setTextViewText(
@@ -283,17 +281,7 @@ class RowFactory(private val ctx: Context, private val kind: String) : RemoteVie
             // Open things first, done things sink to the bottom.
             (habits + tasks).sortedBy { it.done }
         } else {
-            s.habits.sortedWith(compareByDescending<Habit> { it.slipping() >= 2 }.thenByDescending { it.currentStreak() })
-                .map { h ->
-                    val streak = h.currentStreak()
-                    val slip = h.slipping()
-                    Row(
-                        "habit", h.id, h.emoji, h.color, h.name,
-                        if (streak == 0 && slip >= 2) "Skipped $slip days" else "🔥 $streak · best ${h.bestStreak()}",
-                        if (streak == 0 && slip >= 2) Palette.RUST else Palette.MUTED,
-                        null, h.isDone(today), h,
-                    )
-                }
+            emptyList()
         }
     }
 
@@ -301,29 +289,20 @@ class RowFactory(private val ctx: Context, private val kind: String) : RemoteVie
 
     override fun getViewAt(position: Int): RemoteViews {
         val r = rows.getOrNull(position) ?: return RemoteViews(ctx.packageName, R.layout.widget_today_item)
-        return if (kind == "today") todayRow(r) else pulseRow(r)
+        return todayRow(r)
     }
 
     private fun todayRow(r: Row) = RemoteViews(ctx.packageName, R.layout.widget_today_item).apply {
+        setInt(R.id.box, "setBackgroundResource", if (r.done) R.drawable.widget_item_done else R.drawable.widget_item_bg)
         setImageViewResource(R.id.check, if (r.done) R.drawable.check_on else R.drawable.check_off)
-        setInt(R.id.tile, "setColorFilter", Palette.soft(r.color))
         setTextViewText(R.id.emoji, r.emoji)
         setTextViewText(R.id.title, r.title)
-        setTextColor(R.id.title, if (r.done) Palette.MUTED else Palette.INK)
+        setTextColor(R.id.title, if (r.done) Palette.ON_ORANGE else Palette.INK)
         setTextViewText(R.id.sub, r.sub)
-        setTextColor(R.id.sub, r.subColor)
+        setTextColor(R.id.sub, if (r.done) 0x991A0C03.toInt() else r.subColor)
         setTextViewText(R.id.time, r.time ?: "")
+        setTextColor(R.id.time, if (r.done) 0x991A0C03.toInt() else Palette.MUTED)
         setOnClickFillInIntent(R.id.row, Intent().putExtra("kind", r.kind).putExtra("id", r.id))
-    }
-
-    private fun pulseRow(r: Row) = RemoteViews(ctx.packageName, R.layout.widget_pulse_item).apply {
-        setInt(R.id.tile, "setColorFilter", Palette.soft(r.color))
-        setTextViewText(R.id.emoji, r.emoji)
-        setTextViewText(R.id.title, r.title)
-        setTextViewText(R.id.sub, r.sub)
-        setTextColor(R.id.sub, r.subColor)
-        r.habit?.let { setImageViewBitmap(R.id.dots, Widgets.dots(ctx, it)) }
-        setOnClickFillInIntent(R.id.row, Intent())
     }
 
     override fun getLoadingView(): RemoteViews? = null

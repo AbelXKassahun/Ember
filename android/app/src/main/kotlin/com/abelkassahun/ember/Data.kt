@@ -101,6 +101,22 @@ data class Habit(
         return best
     }
 
+    /** Share of due days done in the last [span] days. Same rule as Dart Habit.rate. */
+    fun rate(span: Int = 30, now: LocalDate = LocalDate.now()): Float {
+        var due = 0
+        var hit = 0
+        for (i in 0 until span) {
+            val d = now.minusDays(i.toLong())
+            if (d.isBefore(created)) break
+            if (isDue(d)) {
+                if (i == 0 && !isDone(d)) continue // today still open
+                due++
+                if (isDone(d)) hit++
+            }
+        }
+        return if (due == 0) 0f else hit.toFloat() / due
+    }
+
     /** Due days missed in a row, up to yesterday. */
     fun slipping(now: LocalDate = LocalDate.now()): Int {
         var d = now.minusDays(1)
@@ -238,18 +254,20 @@ data class State(
 
 /** Same palette as lib/core/theme.dart. */
 object Palette {
-    const val BG = 0xFFF6F1EC.toInt()
-    const val CARD = 0xFFFFFFFF.toInt()
-    const val INK = 0xFF2B2420.toInt()
-    const val MUTED = 0xFF9A918B.toInt()
-    const val FAINT = 0xFFC9C0B9.toInt()
-    const val LINE = 0xFFEDE5DE.toInt()
-    const val ORANGE = 0xFFF47A20.toInt()
-    const val RUST = 0xFF9C4211.toInt()
-    const val HEAT0 = 0xFFEFE7E0.toInt()
+    const val BG = 0xFF111113.toInt()
+    const val CARD = 0xFF1E1E20.toInt()
+    const val INK = 0xFFF4F1EE.toInt()
+    const val MUTED = 0xFF8D8A88.toInt()
+    const val FAINT = 0xFF4C4A49.toInt()
+    const val LINE = 0xFF2B2B2D.toInt()
+    const val TRACK = 0xFF29292B.toInt()
+    const val ORANGE = 0xFFF7782B.toInt()
+    const val ON_ORANGE = 0xFF1A0C03.toInt()
+    const val RUST = 0xFFE2603A.toInt()
+    const val HEAT0 = 0xFF222224.toInt()
 
-    private val strong = intArrayOf(0xFFF47A20.toInt(), 0xFF8FA229.toInt(), 0xFFE486CF.toInt(), 0xFF9C4211.toInt(), 0xFF4A2C25.toInt())
-    private val soft = intArrayOf(0xFFFCE8DA.toInt(), 0xFFE6EDCB.toInt(), 0xFFF9DDF1.toInt(), 0xFFF5DDCD.toInt(), 0xFFE9DFDB.toInt())
+    private val strong = intArrayOf(0xFFF7782B.toInt(), 0xFFB5C94A.toInt(), 0xFFE88AD3.toInt(), 0xFFE2603A.toInt(), 0xFFC9A27E.toInt())
+    private val soft = intArrayOf(0xFF2A1D15.toInt(), 0xFF242A17.toInt(), 0xFF2C1C29.toInt(), 0xFF2E1A14.toInt(), 0xFF29221C.toInt())
 
     fun strong(i: Int) = strong[Math.floorMod(i, strong.size)]
     fun soft(i: Int) = soft[Math.floorMod(i, soft.size)]

@@ -88,7 +88,7 @@ class PrimaryButton extends StatelessWidget {
               : null,
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (icon != null) ...[Icon(icon, color: Colors.white, size: 20), const SizedBox(width: 8)],
+          if (icon != null) ...[Icon(icon, color: C.onOrange, size: 20), const SizedBox(width: 8)],
           Text(text, style: T.button),
         ]),
       ),
@@ -213,7 +213,7 @@ class _CheckPainter extends CustomPainter {
       canvas.drawPath(
         m.extractPath(0, m.length * Curves.easeOut.transform(tick)),
         Paint()
-          ..color = Colors.white
+          ..color = C.onOrange
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.4
           ..strokeCap = StrokeCap.round
@@ -251,7 +251,7 @@ class WeekStrip extends StatelessWidget {
             child: Container(
               width: 38,
               height: 38,
-              decoration: const BoxDecoration(color: C.ink, shape: BoxShape.circle),
+              decoration: const BoxDecoration(color: C.orange, shape: BoxShape.circle),
             ),
           ),
           Row(
@@ -282,7 +282,7 @@ class WeekStrip extends StatelessWidget {
                           CustomPaint(size: const Size.square(38), painter: _MiniRing(p)),
                         AnimatedDefaultTextStyle(
                           duration: M.fast,
-                          style: T.label.copyWith(color: sel ? Colors.white : C.ink),
+                          style: T.label.copyWith(color: sel ? C.onOrange : C.ink),
                           child: Text('${d.day}'),
                         ),
                       ]),
@@ -339,8 +339,8 @@ class DayPicker extends StatelessWidget {
               width: 40,
               height: 40,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: on ? C.ink : C.card, shape: BoxShape.circle),
-              child: Text(weekdayLetter[i], style: T.label.copyWith(color: on ? Colors.white : C.muted)),
+              decoration: BoxDecoration(color: on ? C.orange : C.card, shape: BoxShape.circle),
+              child: Text(weekdayLetter[i], style: T.label.copyWith(color: on ? C.onOrange : C.muted)),
             ),
           );
         }),

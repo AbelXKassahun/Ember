@@ -232,7 +232,7 @@ class PillBars extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.only(bottom: 12),
                           child: Text('${(v.clamp(0, 1) * 100).round()}%',
-                              style: T.tiny.copyWith(color: v > .12 ? Colors.white : C.ink, fontWeight: FontWeight.w700)),
+                              style: T.tiny.copyWith(color: v > .12 ? C.onOrange : C.ink, fontWeight: FontWeight.w700)),
                         ),
                       ),
                     ),
@@ -258,12 +258,12 @@ class _PillPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final r = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(size.width / 2));
-    canvas.drawRRect(r, Paint()..color = const Color(0xFFF1EAE4));
+    canvas.drawRRect(r, Paint()..color = C.track);
     // Hatch lines like the pin.
     canvas.save();
     canvas.clipRRect(r);
     final hatch = Paint()
-      ..color = const Color(0xFFE4DBD3)
+      ..color = C.hatch
       ..strokeWidth = 1.2;
     for (double x = -size.height; x < size.width; x += 7) {
       canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), hatch);
@@ -318,7 +318,7 @@ class _RingPainter extends CustomPainter {
     canvas.drawArc(rect, 0, 2 * pi, false, Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = stroke
-      ..color = const Color(0xFFF1EAE4));
+      ..color = C.track);
     if (v > 0) {
       canvas.drawArc(rect, -pi / 2, 2 * pi * v.clamp(0, 1), false, Paint()
         ..style = PaintingStyle.stroke

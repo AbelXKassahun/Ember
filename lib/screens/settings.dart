@@ -17,11 +17,13 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   final s = Store.i;
   late final _name = TextEditingController(text: s.settings.name);
+  late final _mission = TextEditingController(text: s.settings.mission);
   late Hm plan = Hm.tryParse(s.settings.planTime) ?? const Hm(21, 30);
 
   @override
   void dispose() {
     _name.dispose();
+    _mission.dispose();
     super.dispose();
   }
 
@@ -43,6 +45,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const Label('Your name'),
             Field(_name, hint: 'Name', caps: TextCapitalization.words, onChanged: s.setName),
             const SizedBox(height: 20),
+            const Label('My mission'),
+            Field(_mission, hint: 'to become happier', onChanged: s.setMission),
+            const SizedBox(height: 20),
             const Label('Plan tomorrow reminder'),
             TimeWheel(
               value: plan,
@@ -62,9 +67,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (!context.mounted) return;
               ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                 behavior: SnackBarBehavior.floating,
-                backgroundColor: C.ink,
+                backgroundColor: C.raised,
                 content: Text(ok ? 'Reminders are on' : 'Reminders are off. Turn them on in Android settings.',
-                    style: T.label.copyWith(color: Colors.white)),
+                    style: T.label),
               ));
             }),
           ],

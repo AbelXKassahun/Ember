@@ -76,7 +76,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: [C.peach, C.peachSoft],
+                                colors: [Color(0xFF6B3518), Color(0xFF241510)],
                               ),
                             ),
                           ),

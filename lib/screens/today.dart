@@ -61,11 +61,11 @@ class _TodayState extends State<Today> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: C.ink,
+        backgroundColor: C.raised,
         margin: const EdgeInsets.fromLTRB(20, 0, 20, 90),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        content: Text('Task removed', style: T.label.copyWith(color: Colors.white)),
-        action: SnackBarAction(label: 'Undo', textColor: C.peach, onPressed: () => s.saveTask(t)),
+        content: Text('Task removed', style: T.label),
+        action: SnackBarAction(label: 'Undo', textColor: C.orange, onPressed: () => s.saveTask(t)),
       ));
   }
 
@@ -94,13 +94,22 @@ class _TodayState extends State<Today> {
               sliver: SliverPadding(
                 padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
                 sliver: SliverList.list(children: [
-                  // Greeting + Momo.
+                  // Day title + Momo.
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('${greeting()}${name.isEmpty ? '' : ', $name'}', style: T.h2.copyWith(fontSize: 26)),
-                        const SizedBox(height: 4),
-                        Text(longDate(DateTime.now()), style: T.small),
+                        Text('${greeting()}${name.isEmpty ? '' : ', $name'}', style: T.small),
+                        const SizedBox(height: 2),
+                        Text.rich(
+                          TextSpan(children: [
+                            TextSpan(text: weekdayLong[DateTime.now().weekday - 1]),
+                            TextSpan(
+                              text: ' ${DateTime.now().day.toString().padLeft(2, '0')}',
+                              style: const TextStyle(color: C.muted),
+                            ),
+                          ]),
+                          style: T.h1.copyWith(fontWeight: FontWeight.w500, fontSize: 32, letterSpacing: -0.8),
+                        ),
                       ]),
                     ),
                     Stack(clipBehavior: Clip.none, children: [
@@ -124,40 +133,27 @@ class _TodayState extends State<Today> {
                           scale: bubble == null ? 0 : 1,
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(color: C.ink, borderRadius: BorderRadius.circular(14)),
-                            child: Text(bubble ?? '', style: T.small.copyWith(color: Colors.white)),
+                            decoration: BoxDecoration(color: C.raised, borderRadius: BorderRadius.circular(14)),
+                            child: Text(bubble ?? '', style: T.small.copyWith(color: C.ink)),
                           ),
                         ),
                       ),
                     ]),
                   ]),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 14),
                   WeekStrip(selected: day, onPick: (d) => setState(() => day = d), progressOf: s.progress),
-                  const SizedBox(height: 16),
-                  _HeroCard(day: day),
+                  const SizedBox(height: 12),
+                  _MissionCard(day: day),
+                  _PlanNudge(day: day),
                   if (habits.isNotEmpty) SectionTitle('Daily routine', trailing: dayTitle(day)),
-                  for (var i = 0; i < habits.length; i++)
-                    Enter(
-                      key: ValueKey('h${habits[i].id}${keyOf(day)}'),
-                      delay: 30 * i,
-                      child: RoutineRow(
-                        emoji: habits[i].emoji,
-                        title: habits[i].name,
-                        color: HabitColor.of(habits[i].color),
-                        subtitle: HabitSubtitle(
-                          streak: habits[i].currentStreak(),
-                          slipping: habits[i].slipping(),
-                          fallback: habits[i].frequencyLabel,
-                        ),
-                        time: habits[i].reminder,
-                        done: habits[i].isDone(day),
-                        canCheck: canCheck,
-                        first: i == 0,
-                        last: i == habits.length - 1,
-                        heroTag: sameDay(day, now) ? 'habit-${habits[i].id}' : null,
-                        onCheck: () => _toggleHabit(habits[i]),
-                        onTap: () => Navigator.of(context).push(fadeRoute(HabitDetail(id: habits[i].id))),
-                      ),
+                  if (habits.isNotEmpty)
+                    _HabitGrid(
+                      habits: habits,
+                      day: day,
+                      canCheck: canCheck,
+                      heroes: sameDay(day, now),
+                      onCheck: _toggleHabit,
+                      onTap: (h) => Navigator.of(context).push(fadeRoute(HabitDetail(id: h.id))),
                     ),
                   SectionTitle(
                     'Tasks',
@@ -245,98 +241,203 @@ class _EmptyTasks extends StatelessWidget {
       );
 }
 
-/// The peach card. In the evening it asks you to plan tomorrow.
-/// Otherwise it shows how the day is going.
-class _HeroCard extends StatelessWidget {
+/// The big orange card from the pin: your mission, today's score, last 30 days.
+class _MissionCard extends StatelessWidget {
   final DateTime day;
-  const _HeroCard({required this.day});
+  const _MissionCard({required this.day});
 
   @override
   Widget build(BuildContext context) {
     final s = Store.i;
-    final now = DateTime.now();
-    final plan = Hm.tryParse(s.settings.planTime) ?? const Hm(21, 30);
-    final evening = Hm.now().minutes >= plan.minutes - 90 || now.hour >= 20;
-    final tomorrowEmpty = s.tasksOn(addDays(today(), 1)).isEmpty;
     final isToday = sameDay(day, today());
-
-    Widget child;
-    if (isToday && evening && tomorrowEmpty) {
-      child = _card(
-        key: 'plan',
-        title: 'Plan tomorrow',
-        text: 'Set up tomorrow before\nyou sleep. Momo will remind you.',
-        button: 'Plan now',
-        art: const _Bell(),
-        onTap: () => Navigator.of(context).push(sheetRoute(const PlanTomorrow())),
-      );
-    } else {
-      final (done, total) = s.score(day);
-      final p = total == 0 ? 0.0 : done / total;
-      final perfect = total > 0 && done == total;
-      child = _card(
-        key: 'progress-${keyOf(day)}',
-        title: perfect ? 'Perfect day!' : (total == 0 ? 'A quiet day' : '$done of $total done'),
-        text: perfect
-            ? 'Everything ticked off.\nKeep the flame going.'
-            : (total == 0 ? 'Nothing planned. Add a task?' : 'Day streak: ${s.dayStreak()} 🔥\nHalf a day keeps it alive.'),
-        button: total == 0 ? 'Add task' : null,
-        onTap: total == 0 ? () => addTask(context, day) : null,
-        art: perfect
-            ? const Panda(size: 92, mood: Mood.celebrate)
-            : Ring(
-                value: p,
-                size: 84,
-                stroke: 12,
-                child: Text('${(p * 100).round()}%', style: T.label.copyWith(fontWeight: FontWeight.w800)),
-              ),
-      );
-    }
-    return AnimatedSwitcher(
-      duration: M.slow,
-      switchInCurve: Curves.easeOutBack,
-      transitionBuilder: (c, a) => FadeTransition(
-        opacity: a,
-        child: ScaleTransition(scale: Tween(begin: .94, end: 1.0).animate(a), child: c),
-      ),
-      child: child,
-    );
-  }
-
-  Widget _card({
-    required String key,
-    required String title,
-    required String text,
-    String? button,
-    VoidCallback? onTap,
-    required Widget art,
-  }) =>
-      Container(
-        key: ValueKey(key),
-        padding: const EdgeInsets.fromLTRB(20, 18, 14, 18),
-        decoration: BoxDecoration(color: C.peach, borderRadius: BorderRadius.circular(26)),
-        child: Row(children: [
+    final p = s.progress(day);
+    final avg = s.average();
+    final (done, total) = s.score(day);
+    final perfect = total > 0 && done == total;
+    final mission = s.settings.mission.trim().isEmpty ? 'to show up every day' : s.settings.mission.trim();
+    final dim = C.onOrange.withValues(alpha: .55);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 18, 16, 20),
+      decoration: BoxDecoration(color: C.orange, borderRadius: BorderRadius.circular(28)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: T.h3),
+              Text('MY MISSION', style: T.caps.copyWith(color: dim)),
               const SizedBox(height: 4),
-              Text(text, style: T.small.copyWith(color: C.ink.withValues(alpha: .65), height: 1.35)),
-              if (button != null) ...[
-                const SizedBox(height: 12),
-                Pressable(
-                  onTap: onTap,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-                    decoration: BoxDecoration(color: C.brown, borderRadius: BorderRadius.circular(20)),
-                    child: Text(button, style: T.button.copyWith(fontSize: 13)),
-                  ),
-                ),
-              ],
+              Text(mission,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: T.h2.copyWith(color: C.onOrange, fontWeight: FontWeight.w400, fontSize: 27, letterSpacing: -0.6)),
             ]),
           ),
-          art,
+          AnimatedSwitcher(
+            duration: M.mid,
+            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+            child: perfect && isToday
+                ? const SizedBox(key: ValueKey('momo'), width: 52, height: 48, child: Panda(size: 52, body: false, mood: Mood.celebrate))
+                : Pressable(
+                    key: const ValueKey('tune'),
+                    onTap: () => Navigator.of(context).push(sheetRoute(const SettingsScreen())),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(Icons.tune_rounded, color: C.onOrange.withValues(alpha: .75), size: 22),
+                    ),
+                  ),
+          ),
         ]),
+        const SizedBox(height: 14),
+        // Thin progress line under the mission.
+        ClipRRect(
+          borderRadius: BorderRadius.circular(2),
+          child: Stack(children: [
+            Container(height: 3, color: C.onOrange.withValues(alpha: .14)),
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: p),
+              duration: M.slow,
+              curve: M.curve,
+              builder: (_, v, _) => FractionallySizedBox(
+                widthFactor: v.clamp(0.0, 1.0),
+                child: Container(height: 3, color: C.onOrange),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Expanded(child: _Stat(label: isToday ? 'TODAY SCORE' : dayTitle(day).toUpperCase(), value: p * 100)),
+          Expanded(child: _Stat(label: 'LAST 30 DAYS', value: avg * 100)),
+        ]),
+      ]),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  final String label;
+  final double value;
+  const _Stat({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: T.caps.copyWith(color: C.onOrange.withValues(alpha: .55))),
+        const SizedBox(height: 4),
+        TweenAnimationBuilder<double>(
+          tween: Tween(end: value),
+          duration: const Duration(milliseconds: 900),
+          curve: M.curve,
+          builder: (_, v, _) {
+            final whole = v.floor();
+            final dec = ((v - whole) * 10).floor();
+            return Text.rich(
+              TextSpan(children: [
+                TextSpan(text: '$whole'),
+                TextSpan(text: '.$dec%', style: const TextStyle(fontSize: 26)),
+              ]),
+              style: T.big.copyWith(color: C.onOrange),
+            );
+          },
+        ),
+      ]);
+}
+
+/// In the evening, a dark card asks you to plan tomorrow.
+class _PlanNudge extends StatelessWidget {
+  final DateTime day;
+  const _PlanNudge({required this.day});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Store.i;
+    final plan = Hm.tryParse(s.settings.planTime) ?? const Hm(21, 30);
+    final evening = Hm.now().minutes >= plan.minutes - 90 || DateTime.now().hour >= 20;
+    final show = sameDay(day, today()) && evening && s.tasksOn(addDays(today(), 1)).isEmpty;
+    return AnimatedSize(
+      duration: M.mid,
+      curve: M.curve,
+      child: !show
+          ? const SizedBox(width: double.infinity)
+          : Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Pressable(
+                onTap: () => Navigator.of(context).push(sheetRoute(const PlanTomorrow())),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(18, 10, 14, 10),
+                  decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(24)),
+                  child: Row(children: [
+                    const _Bell(),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Plan tomorrow', style: T.h3),
+                        const SizedBox(height: 2),
+                        Text('Set it up before you sleep.', style: T.small),
+                      ]),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                      decoration: BoxDecoration(color: C.orange, borderRadius: BorderRadius.circular(20)),
+                      child: Text('Plan', style: T.button.copyWith(fontSize: 13)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// Habits as tiles. An odd count makes the first one wide.
+class _HabitGrid extends StatelessWidget {
+  final List<Habit> habits;
+  final DateTime day;
+  final bool canCheck, heroes;
+  final ValueChanged<Habit> onCheck, onTap;
+  const _HabitGrid({
+    required this.habits,
+    required this.day,
+    required this.canCheck,
+    required this.heroes,
+    required this.onCheck,
+    required this.onTap,
+  });
+
+  Widget _tile(int i, {bool wide = false}) => Enter(
+        key: ValueKey('h${habits[i].id}${keyOf(day)}'),
+        delay: 40 * i,
+        child: HabitTile(
+          habit: habits[i],
+          day: day,
+          wide: wide,
+          canCheck: canCheck,
+          heroTag: heroes ? 'habit-${habits[i].id}' : null,
+          onCheck: () => onCheck(habits[i]),
+          onTap: () => onTap(habits[i]),
+        ),
       );
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = <Widget>[];
+    var i = 0;
+    if (habits.length.isOdd) {
+      rows.add(IntrinsicHeight(child: _tile(0, wide: true)));
+      i = 1;
+    }
+    for (; i < habits.length; i += 2) {
+      // Same height for both tiles, even when one name wraps.
+      rows.add(IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(child: _tile(i)),
+          const SizedBox(width: 10),
+          Expanded(child: _tile(i + 1)),
+        ]),
+      ));
+    }
+    return Column(children: [
+      for (var r = 0; r < rows.length; r++) ...[if (r > 0) const SizedBox(height: 10), rows[r]],
+    ]);
+  }
 }
 
 /// Orange bell that swings and rings, from the pin.
@@ -359,8 +460,8 @@ class _BellState extends State<_Bell> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: 96,
-        height: 88,
+        width: 58,
+        height: 58,
         child: AnimatedBuilder(
           animation: _c,
           builder: (_, _) {
@@ -370,8 +471,8 @@ class _BellState extends State<_Bell> with SingleTickerProviderStateMixin {
             return Stack(alignment: Alignment.center, children: [
               for (final side in [-1.0, 1.0])
                 Positioned(
-                  left: side < 0 ? 4 : null,
-                  right: side > 0 ? 4 : null,
+                  left: side < 0 ? -2 : null,
+                  right: side > 0 ? -2 : null,
                   child: Opacity(
                     opacity: t < .4 ? (1 - t / .4) : 0,
                     child: Text(side < 0 ? '((' : '))',
@@ -381,7 +482,7 @@ class _BellState extends State<_Bell> with SingleTickerProviderStateMixin {
               Transform.rotate(
                 angle: ring,
                 alignment: Alignment.topCenter,
-                child: const Icon(Icons.notifications_rounded, size: 64, color: C.orange),
+                child: const Icon(Icons.notifications_rounded, size: 38, color: C.orange),
               ),
             ]);
           },
