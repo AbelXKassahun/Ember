@@ -187,7 +187,7 @@ class TodayWidget : AppWidgetProvider() {
     override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) = update(ctx)
 
     companion object {
-        const val PAD = 14f
+        const val PAD = 8f
 
         fun update(ctx: Context) {
             val ids = Widgets.ids(ctx, TodayWidget::class.java)
@@ -199,10 +199,8 @@ class TodayWidget : AppWidgetProvider() {
             for (id in ids) {
                 val (w, h) = Widgets.sizeDp(ctx, id, 350f, 300f)
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_today)
-                rv.setImageViewBitmap(R.id.header, header(ctx, w - 2 * PAD - 46f, done, total, s.dayStreak()))
-                rv.setProgressBar(R.id.bar, 100, if (total == 0) 0 else done * 100 / total, false)
-                val emptyLine = if (total > 0 && done == total) "All done today. Nice." else "Nothing for today. Tap + to add."
-                rv.setImageViewBitmap(R.id.empty, Draw.note(ctx, w - 2 * PAD, (h - 120f).coerceAtLeast(40f), emptyLine, Palette.BG))
+                val emptyLine = if (total > 0 && done == total) "All done today. Nice." else "Nothing for today"
+                rv.setImageViewBitmap(R.id.empty, Draw.note(ctx, w - 2 * PAD, h - 2 * PAD, emptyLine, Palette.BG))
                 rv.setRemoteAdapter(R.id.list, Widgets.listIntent(ctx, "today", id))
                 rv.setEmptyView(R.id.list, R.id.empty)
                 val toggle = PendingIntent.getBroadcast(
@@ -211,30 +209,10 @@ class TodayWidget : AppWidgetProvider() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
                 )
                 rv.setPendingIntentTemplate(R.id.list, toggle)
-                rv.setOnClickPendingIntent(R.id.add, Widgets.openApp(ctx, "addTask", 11))
-                rv.setOnClickPendingIntent(R.id.header, Widgets.openApp(ctx, "today", 12))
                 rv.setOnClickPendingIntent(R.id.empty, Widgets.openApp(ctx, "addTask", 13))
                 mgr.updateAppWidget(id, rv)
             }
             mgr.notifyAppWidgetViewDataChanged(ids, R.id.list)
-        }
-
-        /** "WEDNESDAY 16 DEC" over a big "1/3", and the day streak on the right. */
-        private fun header(ctx: Context, w: Float, done: Int, total: Int, streak: Int): Bitmap {
-            val h = 58f
-            val pad = Draw.Pad(ctx, w, h, Palette.BG)
-            val c = pad.c
-            val caps = Draw.paint(Draw.bold(ctx), 10f, Palette.MUTED, 0.1f)
-            val date = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE d MMM", Locale.getDefault())).uppercase(Locale.getDefault())
-            Draw.text(c, date, 2f, 12f, caps, w * 0.6f)
-            val big = Draw.paint(Draw.regular(ctx), 36f, Palette.INK)
-            val x = Draw.text(c, "$done", 0f, 52f, big)
-            Draw.text(c, "/$total", x + 2f, 52f, Draw.paint(Draw.regular(ctx), 24f, Palette.MUTED))
-            // Day streak, right side.
-            val sp = Draw.paint(Draw.regular(ctx), 36f, if (streak > 0) Palette.ORANGE else Palette.MUTED)
-            Draw.text(c, "$streak", w - 4f, 52f, sp, right = true)
-            Draw.text(c, "DAY STREAK", w - 4f, 12f, Draw.paint(Draw.bold(ctx), 10f, Palette.ORANGE, 0.1f), right = true)
-            return pad.bmp
         }
     }
 }
@@ -256,7 +234,7 @@ class PulseWidget : AppWidgetProvider() {
                 val (w, h) = Widgets.sizeDp(ctx, id, 350f, 180f)
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_pulse)
                 rv.setViewVisibility(R.id.empty, if (s.habits.isEmpty()) View.VISIBLE else View.GONE)
-                rv.setImageViewBitmap(R.id.empty, Draw.note(ctx, w - 16f, h - 16f, "Add your first habit in Ember", Palette.BG))
+                rv.setImageViewBitmap(R.id.empty, Draw.note(ctx, w, h, "Add your first habit in Ember", Palette.BG))
                 rv.setRemoteAdapter(R.id.stack, Widgets.listIntent(ctx, "habits", id))
                 rv.setPendingIntentTemplate(
                     R.id.stack,
@@ -275,12 +253,15 @@ class PulseWidget : AppWidgetProvider() {
         }
 
         /**
-         * One habit card: "1 OF 3", the name, best and 30-day rate,
-         * the streak big on the right, and the commit chart filling the rest.
+         * One full-size habit page: "1 OF 3" and the name on the left, the streak big on the
+         * right, and the commit chart filling everything below.
          */
         fun card(ctx: Context, w: Float, h: Float, habit: Habit, index: Int, count: Int): Bitmap {
-            val pad = Draw.Pad(ctx, w, h, Palette.CARD)
+            val pad = Draw.Pad(ctx, w, h, Palette.BG)
             val c = pad.c
+            val m = 14f // inner margin
+            val iw = w - 2 * m
+            c.translate(m, m)
             val streak = habit.currentStreak()
             val slip = habit.slipping()
             val bad = streak == 0 && slip >= 2
@@ -288,22 +269,23 @@ class PulseWidget : AppWidgetProvider() {
 
             // Right: streak number + label.
             val num = Draw.paint(Draw.regular(ctx), 40f, accent)
-            val numW = Draw.text(c, if (bad) "−$slip" else "$streak", w, 40f, num, right = true)
+            val numW = Draw.text(c, if (bad) "−$slip" else "$streak", iw, 34f, num, right = true)
             val label = if (bad) "DAYS SKIPPED" else "DAY STREAK"
             val lp = Draw.paint(Draw.bold(ctx), 9f, accent, 0.1f)
-            Draw.text(c, label, w, 52f, lp, right = true)
+            Draw.text(c, label, iw, 47f, lp, right = true)
             val rightW = maxOf(numW, lp.measureText(label)) + 12f
 
-            // Left: position, name, small facts.
+            // Left: page, name, small facts.
             val caps = Draw.paint(Draw.bold(ctx), 9.5f, Palette.MUTED, 0.1f)
-            Draw.text(c, if (count > 1) "${index + 1} OF $count" else "HABIT", 0f, 10f, caps)
-            Draw.text(c, habit.name, 0f, 32f, Draw.paint(Draw.bold(ctx), 18f, Palette.INK), w - rightW)
+            Draw.text(c, if (count > 1) "${index + 1} OF $count  ·  SWIPE" else "HABIT", 0f, 8f, caps)
+            Draw.text(c, habit.name, 0f, 29f, Draw.paint(Draw.bold(ctx), 18f, Palette.INK), iw - rightW)
             val facts = "best ${habit.bestStreak()} · ${(habit.rate() * 100).toInt()}% last 30 days"
-            Draw.text(c, facts, 0f, 50f, Draw.paint(Draw.medium(ctx), 11f, Palette.MUTED), w - rightW)
+            Draw.text(c, facts, 0f, 46f, Draw.paint(Draw.medium(ctx), 11f, Palette.MUTED), iw - rightW)
 
-            // Commit chart below.
-            val top = 64f
-            if (h - top > 20f) Draw.commits(c, habit, 0f, top, w, h - top, Palette.strong(habit.color), Palette.TRACK)
+            // Commit chart fills the rest, edge to edge.
+            val top = 58f
+            val gh = h - 2 * m - top
+            if (gh > 20f) Draw.commits(c, habit, 0f, top, iw, gh, Palette.strong(habit.color), Palette.TRACK, maxCell = 40f)
             return pad.bmp
         }
     }
@@ -325,7 +307,7 @@ class MomoWidget : AppWidgetProvider() {
             for (id in ids) {
                 val (w, h) = Widgets.sizeDp(ctx, id, 170f, 170f)
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_momo)
-                rv.setImageViewBitmap(R.id.img, draw(ctx, w - 24f, h - 24f, s))
+                rv.setImageViewBitmap(R.id.img, draw(ctx, w - 12f, h - 12f, s))
                 rv.setOnClickPendingIntent(R.id.root, Widgets.openApp(ctx, "progress", 31))
                 mgr.updateAppWidget(id, rv)
             }
@@ -338,10 +320,10 @@ class MomoWidget : AppWidgetProvider() {
             val (done, total) = s.score(today)
             val p = s.progress(today)
             val slipping = s.habits.count { it.slipping() >= 3 }
-            val foot = 24f
-            val radius = min(w, h - foot) / 2f - 6f
+            val foot = 18f
+            val radius = min(w, h - foot) / 2f - 2f
             val cx = w / 2f
-            val cy = radius + 6f
+            val cy = radius + 2f
             Draw.ring(c, cx, cy, radius, radius * 0.16f, p, Palette.ORANGE)
             val big = Draw.paint(Draw.regular(ctx), radius * 0.55f, Palette.INK)
             val pct = "${(p * 100).toInt()}"
@@ -356,7 +338,7 @@ class MomoWidget : AppWidgetProvider() {
 
             val line = if (slipping > 0) "$slipping SLIPPING · ${s.dayStreak()} DAY STREAK" else "${s.dayStreak()} DAY STREAK"
             val lp = Draw.paint(Draw.bold(ctx), 10.5f, if (slipping > 0) Palette.RUST else Palette.ORANGE, 0.1f)
-            Draw.text(c, line, cx - min(lp.measureText(line), w) / 2, h - 6f, lp, w)
+            Draw.text(c, line, cx - min(lp.measureText(line), w) / 2, h - 3f, lp, w)
             return pad.bmp
         }
     }
@@ -419,8 +401,8 @@ class RowFactory(private val ctx: Context, private val kind: String, private val
         val rv = RemoteViews(ctx.packageName, R.layout.widget_habit_card)
         val h = habits.getOrNull(i) ?: return rv
         val (w, hgt) = Widgets.sizeDp(ctx, widgetId, 350f, 180f)
-        // Widget padding 8 + card padding 16 on each side; a little room for the stack's lean.
-        rv.setImageViewBitmap(R.id.img, PulseWidget.card(ctx, w - 48f, hgt - 56f, h, i, habits.size))
+        // One page = the whole widget, so each habit fills it.
+        rv.setImageViewBitmap(R.id.img, PulseWidget.card(ctx, w, hgt, h, i, habits.size))
         rv.setOnClickFillInIntent(R.id.card, Intent().putExtra(MainActivity.EXTRA_ACTION, "habit:${h.id}"))
         return rv
     }
