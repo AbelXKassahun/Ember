@@ -6,7 +6,7 @@ import '../data/bridge.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../ui/kit.dart';
-import '../ui/panda.dart';
+import '../ui/mark.dart';
 import 'editors.dart';
 import 'shell.dart';
 
@@ -187,18 +187,6 @@ class _Parallax extends StatelessWidget {
       );
 }
 
-class _Blob extends StatelessWidget {
-  final Widget child;
-  final Color color;
-  const _Blob({required this.child, this.color = C.peach});
-
-  @override
-  Widget build(BuildContext context) => Stack(alignment: Alignment.center, children: [
-        Container(width: 230, height: 230, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-        child,
-      ]);
-}
-
 class _Welcome extends StatelessWidget {
   const _Welcome();
 
@@ -206,13 +194,13 @@ class _Welcome extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const _Blob(child: Panda(size: 210, mood: Mood.wave)),
-          const SizedBox(height: 40),
-          Enter(delay: 200, child: Text("Hi, I'm Momo", style: T.h1.copyWith(fontSize: 34))),
+          const AnimatedAppMark(size: 170),
+          const SizedBox(height: 44),
+          Enter(delay: 200, child: Text('Welcome to Ember', style: T.h1.copyWith(fontSize: 34))),
           const SizedBox(height: 10),
           Enter(
             delay: 350,
-            child: Text('I help you build better days,\none small habit at a time.',
+            child: Text('Build better days,\none small habit at a time.',
                 textAlign: TextAlign.center, style: T.body.copyWith(color: C.muted, height: 1.4)),
           ),
         ]),
@@ -230,9 +218,9 @@ class _NamePage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 28),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const SizedBox(height: 30),
-          const Panda(size: 90, body: false),
+          const AppMark(size: 64),
           const SizedBox(height: 22),
-          Text('What should\nI call you?', style: T.h1),
+          Text('What should\nwe call you?', style: T.h1),
           const SizedBox(height: 26),
           TextField(
             controller: c,
@@ -307,7 +295,7 @@ class _HabitsPage extends StatelessWidget {
                           emoji: idea.emoji,
                           color: idea.color,
                           days: {...idea.days},
-                          reminder: idea.time));
+                          reminders: [if (idea.time.isNotEmpty) idea.time]));
                       onChanged();
                     } else {
                       _edit(context, h);
@@ -384,7 +372,7 @@ class _IdeaCard extends StatelessWidget {
               duration: M.mid,
               child: on
                   ? Text(
-                      '${habit!.frequencyLabel}${habit!.reminder != null ? ' · ${Hm.tryParse(habit!.reminder)!.label}' : ''}',
+                      '${habit!.frequencyLabel}${habit!.reminder != null ? ' · ${habit!.remindersLabel}' : ''}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: T.tiny)
@@ -426,11 +414,9 @@ class _WindDown extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 28),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const SizedBox(height: 12),
-          const Center(child: Panda(size: 130, mood: Mood.sleepy)),
-          const SizedBox(height: 16),
           Text('When do you\nwind down?', style: T.h1),
           const SizedBox(height: 6),
-          Text("I'll nudge you to plan tomorrow.", style: T.small),
+          Text("You'll get a nudge to plan tomorrow.", style: T.small),
           const SizedBox(height: 14),
           TimeWheel(value: value, onChanged: onChanged, height: 160),
           const SizedBox(height: 8),
@@ -447,8 +433,8 @@ class _Ready extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          const _Blob(color: C.sage, child: Panda(size: 200, mood: Mood.celebrate)),
-          const SizedBox(height: 36),
+          const AnimatedAppMark(size: 170),
+          const SizedBox(height: 40),
           Text("You're all set${name.isEmpty ? '' : ', $name'}", textAlign: TextAlign.center, style: T.h1),
           const SizedBox(height: 10),
           Text('$count habit${count == 1 ? '' : 's'} ready. Let’s light the first flame.',

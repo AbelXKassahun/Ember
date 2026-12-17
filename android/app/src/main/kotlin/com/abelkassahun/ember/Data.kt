@@ -24,29 +24,38 @@ object Data {
 
     fun load(ctx: Context): State = State.parse(raw(ctx))
 
-    /** Ticks or unticks a habit for a day. Returns true if it is now done. */
-    fun toggleHabit(ctx: Context, id: String, day: LocalDate = LocalDate.now()): Boolean {
+    /**
+     * One tap on a habit: one more tick, or clear the day once it is full.
+     * Same rule as Dart Habit.tap. Returns true if the day is now done.
+     */
+    fun toggleHabit(ctx: Context, id: String, day: LocalDate = LocalDate.now(), onlyAdd: Boolean = false): Boolean {
         val root = JSONObject(raw(ctx) ?: return false)
         val habits = root.optJSONArray("habits") ?: return false
         val key = day.toString()
         for (i in 0 until habits.length()) {
             val h = habits.getJSONObject(i)
             if (h.getString("id") != id) continue
-            val done = h.optJSONArray("done") ?: JSONArray()
-            val list = (0 until done.length()).map { done.getString(it) }.toMutableList()
-            val nowDone = if (list.remove(key)) false else { list.add(key); true }
-            h.put("done", JSONArray(list.sorted()))
+            val perDay = h.optInt("perDay", 1).coerceAtLeast(1)
+            val doneArr = h.optJSONArray("done") ?: JSONArray()
+            val done = (0 until doneArr.length()).map { doneArr.getString(it) }.toMutableSet()
+            val partial = h.optJSONObject("partial") ?: JSONObject()
+            val count = if (key in done) perDay else partial.optInt(key, 0)
+            if (onlyAdd && count >= perDay) return true
+            val next = if (count >= perDay) 0 else count + 1
+            done.remove(key)
+            partial.remove(key)
+            if (next >= perDay) done.add(key) else if (next > 0) partial.put(key, next)
+            h.put("done", JSONArray(done.sorted()))
+            h.put("partial", partial)
             write(ctx, root.toString())
-            return nowDone
+            return next >= perDay
         }
         return false
     }
 
-    /** Marks a habit done (never unticks). For the notification "Done" button. */
+    /** Adds one tick (never clears). For the notification "Done" button. */
     fun markHabitDone(ctx: Context, id: String) {
-        val s = load(ctx)
-        val h = s.habits.firstOrNull { it.id == id } ?: return
-        if (!h.isDone(LocalDate.now())) toggleHabit(ctx, id)
+        toggleHabit(ctx, id, onlyAdd = true)
     }
 
     fun toggleTask(ctx: Context, id: String, forceDone: Boolean = false): Boolean {
@@ -70,16 +79,54 @@ data class Habit(
     val emoji: String,
     val color: Int,
     val days: Set<Int>,
-    val reminder: LocalTime?,
+    /** "N times a week, any days". Null means "on set days". */
+    val perWeek: Int?,
+    /** Ticks needed for a day to count as done. */
+    val perDay: Int,
+    /** Reminder times, sorted. */
+    val reminders: List<LocalTime>,
     val created: LocalDate,
     val done: Set<String>,
+    /** Days with some ticks but not all yet. */
+    val partial: Map<String, Int>,
 ) {
-    fun isDue(d: LocalDate) = days.contains(d.dayOfWeek.value) && !d.isBefore(created)
+    val weekly get() = perWeek != null
+    val reminder get() = reminders.firstOrNull()
+    val unit get() = if (weekly) "week" else "day"
+
+    /** Strictly due. A weekly habit is never due on one day; its weeks count. */
+    fun isDue(d: LocalDate) = !weekly && days.contains(d.dayOfWeek.value) && !d.isBefore(created)
+
+    /** In the day's list: due, or a weekly habit whose week still needs it. */
+    fun showsOn(d: LocalDate): Boolean {
+        if (d.isBefore(created)) return false
+        if (!weekly) return isDue(d)
+        if (isDone(d)) return true
+        return doneInWeek(d, skip = d) < perWeek!!
+    }
+
     fun isDone(d: LocalDate) = done.contains(d.toString())
+    fun count(d: LocalDate) = if (isDone(d)) perDay else partial[d.toString()] ?: 0
+
+    private fun weekStart(d: LocalDate) = d.minusDays((d.dayOfWeek.value - 1).toLong())
+
+    fun doneInWeek(d: LocalDate, skip: LocalDate? = null): Int {
+        val ws = weekStart(d)
+        return (0L until 7L).count { val x = ws.plusDays(it); x != skip && isDone(x) }
+    }
+
+    private fun weekMet(ws: LocalDate) = doneInWeek(ws) >= perWeek!!
+    private fun weekBeforeStart(ws: LocalDate) = ws.plusDays(6).isBefore(created)
 
     fun currentStreak(now: LocalDate = LocalDate.now()): Int {
-        var d = now
         var n = 0
+        if (weekly) {
+            var ws = weekStart(now)
+            if (!weekMet(ws)) ws = ws.minusWeeks(1)
+            while (!weekBeforeStart(ws) && weekMet(ws)) { n++; ws = ws.minusWeeks(1) }
+            return n
+        }
+        var d = now
         if (!isDone(d)) d = d.minusDays(1)
         while (!d.isBefore(created)) {
             if (isDone(d)) n++ else if (isDue(d)) break
@@ -91,6 +138,15 @@ data class Habit(
     fun bestStreak(now: LocalDate = LocalDate.now()): Int {
         var best = 0
         var run = 0
+        if (weekly) {
+            val cur = weekStart(now)
+            var ws = weekStart(created)
+            while (!ws.isAfter(cur)) {
+                if (weekMet(ws)) { run++; if (run > best) best = run } else if (ws != cur) run = 0
+                ws = ws.plusWeeks(1)
+            }
+            return best
+        }
         var d = created
         while (!d.isAfter(now)) {
             if (isDone(d)) {
@@ -101,8 +157,24 @@ data class Habit(
         return best
     }
 
-    /** Share of due days done in the last [span] days. Same rule as Dart Habit.rate. */
+    /** How well it went over the last [span] days. Same rule as Dart Habit.rate. */
     fun rate(span: Int = 30, now: LocalDate = LocalDate.now()): Float {
+        if (weekly) {
+            var sum = 0f
+            var n = 0
+            val cur = weekStart(now)
+            var i = 0
+            while (i * 7 < span) {
+                val ws = cur.minusWeeks(i.toLong())
+                if (weekBeforeStart(ws)) break
+                val c = doneInWeek(ws)
+                if (!(i == 0 && c < perWeek!!)) {
+                    sum += (c.toFloat() / perWeek!!).coerceAtMost(1f); n++
+                }
+                i++
+            }
+            return if (n == 0) 0f else sum / n
+        }
         var due = 0
         var hit = 0
         for (i in 0 until span) {
@@ -117,10 +189,15 @@ data class Habit(
         return if (due == 0) 0f else hit.toFloat() / due
     }
 
-    /** Due days missed in a row, up to yesterday. */
+    /** Misses in a row up to yesterday (last week for a weekly habit), in [unit]s. */
     fun slipping(now: LocalDate = LocalDate.now()): Int {
-        var d = now.minusDays(1)
         var n = 0
+        if (weekly) {
+            var ws = weekStart(now).minusWeeks(1)
+            while (!weekBeforeStart(ws) && !weekMet(ws)) { n++; ws = ws.minusWeeks(1) }
+            return n
+        }
+        var d = now.minusDays(1)
         while (!d.isBefore(created)) {
             if (isDone(d)) break
             if (isDue(d)) n++
@@ -149,7 +226,7 @@ data class State(
     val habits: List<Habit>,
     val tasks: List<Task>,
 ) {
-    fun dueOn(d: LocalDate) = habits.filter { it.isDue(d) }.sortedBy { it.reminder?.toSecondOfDay() ?: 99999 }
+    fun dueOn(d: LocalDate) = habits.filter { it.showsOn(d) }.sortedBy { it.reminder?.toSecondOfDay() ?: 99999 }
     fun tasksOn(d: LocalDate) = tasks.filter { it.date == d }.sortedBy { it.time?.toSecondOfDay() ?: 99999 }
 
     /** done to total, habits and tasks together. */
@@ -212,15 +289,23 @@ data class State(
                     val h = a.getJSONObject(i)
                     val days = h.optJSONArray("days")?.let { d -> (0 until d.length()).map { d.getInt(it) }.toSet() } ?: (1..7).toSet()
                     val done = h.optJSONArray("done")?.let { d -> (0 until d.length()).map { d.getString(it) }.toSet() } ?: emptySet()
+                    val partial = mutableMapOf<String, Int>()
+                    h.optJSONObject("partial")?.let { p -> p.keys().forEach { k -> partial[k] = p.optInt(k) } }
+                    // Old saves had one "reminder".
+                    val rems = h.optJSONArray("reminders")?.let { r -> (0 until r.length()).mapNotNull { time(r.optString(it)) } }
+                        ?: listOfNotNull(time(if (h.isNull("reminder")) null else h.optString("reminder")))
                     habits += Habit(
                         id = h.getString("id"),
                         name = h.optString("name"),
                         emoji = h.optString("emoji", "✨"),
                         color = h.optInt("color"),
                         days = days,
-                        reminder = time(if (h.isNull("reminder")) null else h.optString("reminder")),
+                        perWeek = if (h.isNull("perWeek") || !h.has("perWeek")) null else h.optInt("perWeek"),
+                        perDay = h.optInt("perDay", 1).coerceAtLeast(1),
+                        reminders = rems.sorted(),
                         created = runCatching { LocalDate.parse(h.optString("created")) }.getOrDefault(LocalDate.now()),
                         done = done,
+                        partial = partial,
                     )
                 }
             }

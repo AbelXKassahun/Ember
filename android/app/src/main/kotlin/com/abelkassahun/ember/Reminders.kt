@@ -51,8 +51,8 @@ object Reminders {
         for (i in 0..days) {
             val d = start.plusDays(i)
             for (h in s.habits) {
-                val t = h.reminder ?: continue
-                if (h.isDue(d) && !h.isDone(d)) out += Event(d.atTime(t), "habit", h.id)
+                if (!h.showsOn(d) || h.isDone(d)) continue
+                for (t in h.reminders) out += Event(d.atTime(t), "habit", h.id)
             }
             out += Event(d.atTime(s.planTime), "plan", "plan")
         }
@@ -127,10 +127,9 @@ object Reminders {
         return Notification.Action.Builder(Icon.createWithResource(ctx, R.drawable.ic_stat_flame), "Done ✓", p).build()
     }
 
-    private fun base(ctx: Context, channel: String, face: Int, open: String) =
+    private fun base(ctx: Context, channel: String, open: String) =
         Notification.Builder(ctx, channel)
             .setSmallIcon(R.drawable.ic_stat_flame)
-            .setLargeIcon(Icon.createWithResource(ctx, face))
             .setColor(Palette.ORANGE)
             .setAutoCancel(true)
             .setContentIntent(Widgets.openApp(ctx, open, 40 + open.hashCode() % 50))
@@ -142,16 +141,20 @@ object Reminders {
     private fun notifyHabit(ctx: Context, h: Habit) {
         val streak = h.currentStreak()
         val slip = h.slipping()
+        val today = LocalDate.now()
         val text = when {
-            streak > 0 -> "Keep your $streak day streak going 🔥"
-            slip >= 2 -> "Skipped $slip days. Just 2 minutes today?"
-            else -> "Time for it. Momo believes in you."
+            streak > 0 -> "Keep your $streak ${h.unit} streak going 🔥"
+            slip >= 2 -> "Skipped $slip ${h.unit}s. Just 2 minutes today?"
+            else -> "Time for it."
         }
-        val face = if (slip >= 3) R.drawable.momo_sad else R.drawable.momo_happy
+        val progress = buildList {
+            if (h.perDay > 1) add("${h.count(today) + 1} of ${h.perDay} today")
+            if (h.weekly) add("${h.doneInWeek(today)} of ${h.perWeek} this week")
+        }.joinToString(" · ")
         post(
             ctx, notifId("habit", h.id),
-            base(ctx, CH_HABITS, face, "today")
-                .setContentTitle("${h.emoji}  ${h.name}")
+            base(ctx, CH_HABITS, "today")
+                .setContentTitle("${h.emoji}  ${h.name}" + if (progress.isEmpty()) "" else "  ·  $progress")
                 .setContentText(text)
                 .addAction(doneAction(ctx, "habit", h.id))
                 .build(),
@@ -161,7 +164,7 @@ object Reminders {
     private fun notifyTask(ctx: Context, t: Task) {
         post(
             ctx, notifId("task", t.id),
-            base(ctx, CH_TASKS, R.drawable.momo_happy, "today")
+            base(ctx, CH_TASKS, "today")
                 .setContentTitle("${t.emoji}  ${t.title}")
                 .setContentText(t.note.ifEmpty { "It's time." })
                 .setStyle(Notification.BigTextStyle().bigText(t.note.ifEmpty { "It's time." }))
@@ -178,7 +181,7 @@ object Reminders {
         else "Today: $done of $total done. Take 2 minutes to plan tomorrow."
         post(
             ctx, notifId("plan", "plan"),
-            base(ctx, CH_PLAN, R.drawable.momo_sleepy, "plan")
+            base(ctx, CH_PLAN, "plan")
                 .setContentTitle("Plan tomorrow 🌙")
                 .setContentText(text)
                 .build(),

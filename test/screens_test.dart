@@ -41,7 +41,7 @@ void main() {
 
   testWidgets('Onboarding first page', (t) async {
     await show(t, const Onboarding());
-    expect(find.text("Hi, I'm Momo"), findsOneWidget);
+    expect(find.text('Welcome to Ember'), findsOneWidget);
   });
 
   testWidgets('Habit detail', (t) async {

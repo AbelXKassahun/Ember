@@ -5,7 +5,6 @@ import '../core/theme.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../ui/kit.dart';
-import '../ui/panda.dart';
 import 'editors.dart';
 
 /// The before-bed screen: line up tomorrow's tasks, see tomorrow's habits.
@@ -42,8 +41,6 @@ class PlanTomorrow extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(24, 18, 24, 24),
                   physics: const BouncingScrollPhysics(),
                   children: [
-                    Center(child: Panda(size: 120, mood: tasks.isEmpty ? Mood.sleepy : Mood.happy)),
-                    const SizedBox(height: 18),
                     for (var i = 0; i < tasks.length; i++)
                       Enter(
                         key: ValueKey(tasks[i].id),

@@ -3,52 +3,20 @@ import 'package:flutter/material.dart';
 import '../core/dates.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
+import '../ui/emoji_picker.dart';
 import '../ui/kit.dart';
-
-const habitEmojis = [
-  '💧', '🧘', '🤸', '🚶', '🏃', '📚', '✍️', '🛏️', '🥗', '🍎', '🏋️', '🚴',
-  '🧠', '🎧', '🎸', '🎨', '💻', '🌞', '🌙', '🙏', '🦷', '💊', '🧹', '🌱',
-  '📵', '🚭', '☕', '🍵', '🗣️', '📝', '💰', '🧺', '🐾', '🫁', '🧴', '✨',
-];
-
-const taskEmojis = [
-  '📌', '🚀', '📞', '✉️', '🛒', '🏋️', '📚', '💻', '🧾', '🍳', '🧹', '🎁',
-  '✈️', '🩺', '💇', '🚗', '🏦', '🧑‍💻', '🎬', '🎂', '📦', '🔧', '🌿', '✨',
-];
 
 /// Big emoji you can tap to change. Wiggles when changed.
 class EmojiPick extends StatelessWidget {
   final String emoji;
   final Color bg;
-  final List<String> options;
   final ValueChanged<String> onPick;
-  const EmojiPick({super.key, required this.emoji, required this.bg, required this.options, required this.onPick});
+  const EmojiPick({super.key, required this.emoji, required this.bg, required this.onPick});
 
   @override
   Widget build(BuildContext context) => Pressable(
         onTap: () async {
-          final e = await showModalBottomSheet<String>(
-            context: context,
-            backgroundColor: C.bg,
-            showDragHandle: true,
-            builder: (_) => Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
-              child: GridView.count(
-                crossAxisCount: 6,
-                shrinkWrap: true,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                children: [
-                  for (final o in options)
-                    Pressable(
-                      scale: .8,
-                      onTap: () => Navigator.pop(context, o),
-                      child: EmojiTile(o, bg: o == emoji ? C.peach : C.card, size: 48),
-                    ),
-                ],
-              ),
-            ),
-          );
+          final e = await pickEmoji(context, current: emoji);
           if (e != null) onPick(e);
         },
         child: AnimatedSwitcher(
@@ -157,10 +125,8 @@ class HabitEditor extends StatefulWidget {
 }
 
 class _HabitEditorState extends State<HabitEditor> {
-  late final Habit h = widget.habit?.copy() ?? Habit(id: newId(), name: '', reminder: '08:00');
+  late final Habit h = widget.habit?.copy() ?? Habit(id: newId(), name: '', reminders: ['08:00']);
   late final _name = TextEditingController(text: h.name);
-  late bool remind = h.reminder != null;
-  late Hm time = Hm.tryParse(h.reminder) ?? const Hm(8, 0);
 
   @override
   void dispose() {
@@ -170,8 +136,28 @@ class _HabitEditorState extends State<HabitEditor> {
 
   void _save() {
     h.name = _name.text.trim();
-    h.reminder = remind ? time.key : null;
+    h.tidy();
+    h.reminders.sort();
     Navigator.pop(context, h);
+  }
+
+  /// A good next reminder: 3 hours after the last one, or 8:00 am.
+  Hm _nextTime() {
+    if (h.reminders.isEmpty) return const Hm(8, 0);
+    final last = Hm.tryParse(h.reminders.last)!;
+    return Hm((last.h + 3).clamp(0, 23), last.m);
+  }
+
+  Future<void> _addTime() async {
+    final t = await pickTime(context, initial: _nextTime(), title: 'Add a reminder', done: 'Add');
+    if (t == null || h.reminders.contains(t.key)) return;
+    setState(() => h.reminders = [...h.reminders, t.key]..sort());
+  }
+
+  Future<void> _editTime(String old) async {
+    final t = await pickTime(context, initial: Hm.tryParse(old)!, title: 'Change reminder');
+    if (t == null) return;
+    setState(() => h.reminders = {...h.reminders.where((r) => r != old), t.key}.toList()..sort());
   }
 
   @override
@@ -187,7 +173,6 @@ class _HabitEditorState extends State<HabitEditor> {
           child: EmojiPick(
             emoji: h.emoji,
             bg: HabitColor.of(h.color).soft,
-            options: habitEmojis,
             onPick: (e) => setState(() => h.emoji = e),
           ),
         ),
@@ -199,22 +184,85 @@ class _HabitEditorState extends State<HabitEditor> {
         ColorDots(value: h.color, onChanged: (c) => setState(() => h.color = c)),
         const SizedBox(height: 20),
         const Label('Repeat'),
-        FrequencyPicker(days: h.days, onChanged: (d) => setState(() => h.days = d)),
-        const SizedBox(height: 22),
-        Label('Get reminders', trailing: Toggle(value: remind, onChanged: (v) => setState(() => remind = v))),
+        Wrap(spacing: 8, children: [
+          Chip2('On set days', on: !h.weekly, onTap: () => setState(() => h.perWeek = null)),
+          Chip2('Times a week', on: h.weekly, onTap: () => setState(() => h.perWeek ??= 3)),
+        ]),
+        const SizedBox(height: 14),
         AnimatedSize(
           duration: M.mid,
           curve: M.curve,
-          child: remind
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: TimeWheel(value: time, onChanged: (t) => time = t),
-                )
-              : const SizedBox(width: double.infinity),
+          alignment: Alignment.topCenter,
+          child: h.weekly
+              ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Stepper2(
+                    value: h.perWeek!,
+                    min: 1,
+                    max: 6,
+                    label: (n) => n == 1 ? 'Once a week' : '$n times a week',
+                    onChanged: (n) => setState(() => h.perWeek = n),
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Any days you like. Each week you hit it adds one to your week streak.', style: T.tiny),
+                ])
+              : FrequencyPicker(days: h.days, onChanged: (d) => setState(() => h.days = d)),
         ),
+        const SizedBox(height: 22),
+        const Label('Times a day'),
+        Stepper2(
+          value: h.perDay,
+          min: 1,
+          max: 12,
+          label: (n) => n == 1 ? 'Once a day' : '$n times a day',
+          onChanged: (n) => setState(() => h.perDay = n),
+        ),
+        const SizedBox(height: 22),
+        Label('Reminders', trailing: Text(h.reminders.isEmpty ? 'Off' : '${h.reminders.length}', style: T.small)),
+        Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final r in h.reminders)
+            _TimeChip(
+              Hm.tryParse(r)!.label,
+              onTap: () => _editTime(r),
+              onRemove: () => setState(() => h.reminders = h.reminders.where((x) => x != r).toList()),
+            ),
+          Chip2('+ Add time', on: false, onTap: _addTime),
+        ]),
+        if (h.perDay > 1 && h.reminders.length < h.perDay) ...[
+          const SizedBox(height: 8),
+          Text('Tip: add ${h.perDay - h.reminders.length} more to get a nudge for each one.', style: T.tiny),
+        ],
       ],
     );
   }
+}
+
+/// "7:00 am  ✕"
+class _TimeChip extends StatelessWidget {
+  final String text;
+  final VoidCallback onTap, onRemove;
+  const _TimeChip(this.text, {required this.onTap, required this.onRemove});
+
+  @override
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap,
+        scale: .92,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+          decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: C.line)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(text, style: T.label.copyWith(fontSize: 13)),
+            const SizedBox(width: 4),
+            GestureDetector(
+              onTap: onRemove,
+              behavior: HitTestBehavior.opaque,
+              child: const Padding(
+                padding: EdgeInsets.all(6),
+                child: Icon(Icons.close_rounded, size: 15, color: C.muted),
+              ),
+            ),
+          ]),
+        ),
+      );
 }
 
 // ======================= Task editor =======================
@@ -270,7 +318,6 @@ class _TaskEditorState extends State<TaskEditor> {
           child: EmojiPick(
             emoji: t.emoji,
             bg: HabitColor.of(t.color).soft,
-            options: taskEmojis,
             onPick: (e) => setState(() => t.emoji = e),
           ),
         ),

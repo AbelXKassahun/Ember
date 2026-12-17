@@ -143,9 +143,14 @@ object Draw {
             val cx = left + wk * (cell + gap)
             val cy = top + d * (cell + gap)
             val rect = RectF(cx, cy, cx + cell, cy + cell)
+            val n = h.count(day)
             when {
-                h.isDone(day) -> { p.color = on; c.drawRoundRect(rect, r, r, p) }
-                day.isBefore(h.created) || !h.isDue(day) -> { p.color = off; c.drawCircle(rect.centerX(), rect.centerY(), cell * 0.16f, p) }
+                n > 0 -> {
+                    val part = if (h.isDone(day)) 1f else 0.25f + 0.45f * n / h.perDay
+                    p.color = (((on ushr 24) * part).toInt() shl 24) or (on and 0xFFFFFF)
+                    c.drawRoundRect(rect, r, r, p)
+                }
+                day.isBefore(h.created) || (!h.weekly && !h.isDue(day)) -> { p.color = off; c.drawCircle(rect.centerX(), rect.centerY(), cell * 0.16f, p) }
                 else -> { p.color = off; c.drawRoundRect(rect, r, r, p) }
             }
             if (day == today && !h.isDone(day)) {
@@ -294,7 +299,7 @@ class PulseWidget : AppWidgetProvider() {
             // Right: streak number + label.
             val num = Draw.paint(Draw.regular(ctx), 40f, accent)
             val numW = Draw.text(c, if (bad) "−$slip" else "$streak", iw, 34f, num, right = true)
-            val label = if (bad) "DAYS SKIPPED" else "DAY STREAK"
+            val label = (if (bad) "${habit.unit}S SKIPPED" else "${habit.unit} STREAK").uppercase()
             val lp = Draw.paint(Draw.bold(ctx), 9f, accent, 0.1f)
             Draw.text(c, label, iw, 47f, lp, right = true)
             val rightW = maxOf(numW, lp.measureText(label)) + 12f
@@ -380,7 +385,10 @@ class WidgetListService : RemoteViewsService() {
 
 class RowFactory(private val ctx: Context, private val kind: String, private val widgetId: Int) :
     RemoteViewsService.RemoteViewsFactory {
-    private class Row(val kind: String, val id: String, val title: String, val sub: String, val bad: Boolean, val done: Boolean)
+    private class Row(
+        val kind: String, val id: String, val title: String, val sub: String, val bad: Boolean, val done: Boolean,
+        val count: Int = 0, val of: Int = 1,
+    )
 
     private var rows = listOf<Row>()
 
@@ -393,12 +401,17 @@ class RowFactory(private val ctx: Context, private val kind: String, private val
         val hs = s.dueOn(today).map { h ->
             val streak = h.currentStreak()
             val slip = h.slipping()
-            val time = h.reminder?.let { Widgets.shortTime(it) + " · " } ?: ""
-            when {
-                streak > 0 -> Row("habit", h.id, h.name, "$time$streak day streak", false, h.isDone(today))
-                slip >= 2 -> Row("habit", h.id, h.name, "${time}skipped $slip days", true, h.isDone(today))
-                else -> Row("habit", h.id, h.name, "${time}habit", false, h.isDone(today))
+            val bits = buildList {
+                h.reminder?.let { add(Widgets.shortTime(it) + if (h.reminders.size > 1) " +${h.reminders.size - 1}" else "") }
+                if (h.weekly) add("${h.doneInWeek(today)}/${h.perWeek} this week")
             }
+            val time = if (bits.isEmpty()) "" else bits.joinToString(" · ") + " · "
+            val (sub, bad) = when {
+                streak > 0 -> "$time$streak ${h.unit} streak" to false
+                slip >= 2 -> "${time}skipped $slip ${h.unit}s" to true
+                else -> "${time}habit" to false
+            }
+            Row("habit", h.id, h.name, sub, bad, h.isDone(today), h.count(today), h.perDay)
         }
         val ts = s.tasksOn(today).map { t ->
             val time = t.time?.let { Widgets.shortTime(it) + " · " } ?: ""
@@ -451,6 +464,19 @@ class RowFactory(private val ctx: Context, private val kind: String, private val
             p.strokeCap = Paint.Cap.ROUND
             p.strokeJoin = Paint.Join.ROUND
             c.drawPath(Path().apply { moveTo(cx - 5f, cy + 0.2f); lineTo(cx - 1.6f, cy + 3.6f); lineTo(cx + 5f, cy - 3f) }, p)
+        } else if (r.count > 0) {
+            // Partly done, like 1 of 3: a ring that fills up, and the count inside.
+            p.color = Palette.RAISED
+            c.drawCircle(cx, cy, 15f, p)
+            p.style = Paint.Style.STROKE
+            p.strokeWidth = 2.2f
+            p.strokeCap = Paint.Cap.ROUND
+            p.color = Palette.ORANGE
+            c.drawArc(RectF(cx - 14f, cy - 14f, cx + 14f, cy + 14f), -90f, 360f * r.count / r.of, false, p)
+            p.style = Paint.Style.FILL
+            val np = Draw.paint(Draw.bold(ctx), 9.5f, Palette.INK)
+            val label = "${r.count}/${r.of}"
+            Draw.text(c, label, cx - np.measureText(label) / 2, cy + 3.4f, np)
         } else {
             p.color = Palette.RAISED
             c.drawCircle(cx, cy, 15f, p)

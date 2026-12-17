@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import '../core/theme.dart';
 import '../data/store.dart';
 import '../ui/kit.dart';
-import '../ui/panda.dart';
+import '../ui/mark.dart';
 import 'onboarding.dart';
 import 'shell.dart';
 
-/// Orange sun rises, Momo peeks up and waves, "ember" bounces in letter by letter.
+/// The grid mark pops in square by square, then "ember" bounces in letter by letter.
 class Splash extends StatefulWidget {
   const Splash({super.key});
 
@@ -49,8 +49,6 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
       body: AnimatedBuilder(
         animation: _c,
         builder: (context, _) {
-          final sun = _iv(0, .28, Curves.easeOutBack);
-          final peek = _iv(.18, .5, Curves.easeOutBack);
           final tag = _iv(.62, .8);
           final out = _iv(.88, 1, Curves.easeInCubic);
           return Opacity(
@@ -59,45 +57,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
               scale: 1 + out * .06,
               child: Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  SizedBox(
-                    width: 220,
-                    height: 220,
-                    child: Stack(alignment: Alignment.bottomCenter, clipBehavior: Clip.none, children: [
-                      // Sun.
-                      Positioned(
-                        bottom: 0,
-                        child: Transform.scale(
-                          scale: sun,
-                          child: Container(
-                            width: 200,
-                            height: 200,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0xFF6B3518), Color(0xFF241510)],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      // Momo peeks up from inside the sun.
-                      ClipOval(
-                        child: SizedBox(
-                          width: 200,
-                          height: 200,
-                          child: Stack(children: [
-                            Positioned(
-                              left: 20,
-                              bottom: -170 + 160 * peek,
-                              child: Panda(size: 160, mood: _c.value > .5 && _c.value < .9 ? Mood.wave : Mood.happy),
-                            ),
-                          ]),
-                        ),
-                      ),
-                    ]),
-                  ),
+                  AppMark(size: 150, t: _iv(0, .45)),
                   const SizedBox(height: 28),
                   Row(
                     mainAxisSize: MainAxisSize.min,

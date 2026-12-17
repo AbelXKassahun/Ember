@@ -10,7 +10,8 @@ void main() {
       home: Scaffold(body: TimeWheel(value: const Hm(21, 30), onChanged: (t) => got = t)),
     ));
     await tester.pump();
-    expect(find.text('21'), findsOneWidget);
+    expect(find.text('9'), findsOneWidget);
+    expect(find.text('PM'), findsOneWidget);
     expect(got, isNull);
   });
 }

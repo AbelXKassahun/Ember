@@ -1,9 +1,9 @@
-// Renders Momo into PNGs for the Android side (launcher icon, widgets, notifications).
+// Renders the app mark into the launcher icon PNGs.
 // Run: flutter test tool/render_assets_test.dart
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:ember/ui/panda.dart';
+import 'package:ember/ui/mark.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -30,26 +30,15 @@ Future<void> render(WidgetTester t, Widget w, double size, String path) async {
   });
 }
 
-Widget head(Mood m, double s) => Panda(size: s, body: false, mood: m, animate: false);
+Widget mark(double s) => AppMark(size: s);
 
 void main() {
-  testWidgets('render Momo assets', (t) async {
+  testWidgets('render icon assets', (t) async {
     t.view.physicalSize = const Size(1200, 1200);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final font = FontLoader('Urbanist')..addFont(rootBundle.load('assets/fonts/Urbanist-800.ttf'));
     await font.load();
-
-    // Widget faces.
-    for (final e in {
-      'momo_happy': Mood.happy,
-      'momo_party': Mood.celebrate,
-      'momo_sad': Mood.sad,
-      'momo_sleepy': Mood.sleepy,
-    }.entries) {
-      await render(t, head(e.value, 256), 256, '$res/drawable-nodpi/${e.key}.png');
-    }
-
 
     // Adaptive icon foreground: 108dp, art inside the middle 66dp.
     const fg = {'mdpi': 108, 'hdpi': 162, 'xhdpi': 216, 'xxhdpi': 324, 'xxxhdpi': 432};
@@ -57,22 +46,22 @@ void main() {
       final s = e.value.toDouble();
       await render(
         t,
-        Center(child: Padding(padding: EdgeInsets.only(top: s * .04), child: head(Mood.happy, s * .58))),
+        Center(child: mark(s * .4)),
         s,
         '$res/mipmap-${e.key}/ic_launcher_foreground.png',
       );
     }
 
-    // Legacy round icon: peach circle + head.
+    // Legacy round icon: dark circle + mark.
     const legacy = {'mdpi': 48, 'hdpi': 72, 'xhdpi': 96, 'xxhdpi': 144, 'xxxhdpi': 192};
     for (final e in legacy.entries) {
       final s = e.value.toDouble();
       await render(
         t,
         Container(
-          decoration: const BoxDecoration(color: Color(0xFFFFD8BE), shape: BoxShape.circle),
+          decoration: const BoxDecoration(color: Color(0xFF111113), shape: BoxShape.circle),
           alignment: Alignment.center,
-          child: head(Mood.happy, s * .82),
+          child: mark(s * .5),
         ),
         s,
         '$res/mipmap-${e.key}/ic_launcher.png',

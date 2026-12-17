@@ -8,7 +8,6 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../ui/charts.dart';
 import '../ui/kit.dart';
-import '../ui/panda.dart';
 import '../ui/rows.dart';
 import 'editors.dart';
 import 'habit_detail.dart';
@@ -25,8 +24,6 @@ class Today extends StatefulWidget {
 
 class _TodayState extends State<Today> {
   DateTime day = today();
-  String? bubble;
-  final _rnd = Random();
 
   Store get s => Store.i;
 
@@ -35,9 +32,9 @@ class _TodayState extends State<Today> {
     final streak = s.toggleHabit(h, day);
     if (!mounted || !sameDay(day, today())) return;
     if (streak != null && isMilestone(streak)) {
-      await celebrate(context, streak: streak, title: '$streak day streak!', subtitle: '${h.emoji} ${h.name}');
+      await celebrate(context, streak: streak, title: '$streak ${h.unit} streak!', subtitle: '${h.emoji} ${h.name}');
     } else if (!wasPerfect && s.progress(day) >= 1) {
-      await celebrate(context, streak: s.dayStreak(), title: 'Perfect day!', subtitle: 'Everything done. Momo is proud.');
+      await celebrate(context, streak: s.dayStreak(), title: 'Perfect day!', subtitle: 'Everything done. Nice work.');
     }
   }
 
@@ -45,7 +42,7 @@ class _TodayState extends State<Today> {
     final wasPerfect = s.progress(day) >= 1;
     s.toggleTask(t);
     if (!wasPerfect && s.progress(day) >= 1 && sameDay(day, today())) {
-      celebrate(context, streak: s.dayStreak(), title: 'Perfect day!', subtitle: 'Everything done. Momo is proud.');
+      celebrate(context, streak: s.dayStreak(), title: 'Perfect day!', subtitle: 'Everything done. Nice work.');
     }
   }
 
@@ -69,13 +66,6 @@ class _TodayState extends State<Today> {
       ));
   }
 
-  void _poke() {
-    setState(() => bubble = momoLine(_rnd, progress: s.progress(today())));
-    Future.delayed(const Duration(milliseconds: 2200), () {
-      if (mounted) setState(() => bubble = null);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -94,7 +84,7 @@ class _TodayState extends State<Today> {
               sliver: SliverPadding(
                 padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
                 sliver: SliverList.list(children: [
-                  // Day title + Momo.
+                  // Day title + settings.
                   Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -112,33 +102,18 @@ class _TodayState extends State<Today> {
                         ),
                       ]),
                     ),
-                    Stack(clipBehavior: Clip.none, children: [
-                      Pressable(
-                        onTap: _poke,
-                        onLongPress: () => Navigator.of(context).push(sheetRoute(const SettingsScreen())),
-                        child: Container(
-                          width: 54,
-                          height: 54,
-                          decoration: const BoxDecoration(color: C.peach, shape: BoxShape.circle),
-                          child: ClipOval(child: Panda(size: 54, body: false, mood: bubble != null ? Mood.celebrate : Mood.happy)),
-                        ),
+                    Pressable(
+                      onTap: () => Navigator.of(context).push(sheetRoute(const SettingsScreen())),
+                      child: Container(
+                        width: 50,
+                        height: 50,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: C.card, shape: BoxShape.circle, border: Border.all(color: C.line)),
+                        child: name.isEmpty
+                            ? const Icon(Icons.person_rounded, color: C.muted, size: 22)
+                            : Text(name.characters.first.toUpperCase(), style: T.h3.copyWith(color: C.ink)),
                       ),
-                      Positioned(
-                        right: 0,
-                        top: 60,
-                        child: AnimatedScale(
-                          duration: M.mid,
-                          curve: Curves.easeOutBack,
-                          alignment: Alignment.topRight,
-                          scale: bubble == null ? 0 : 1,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(color: C.raised, borderRadius: BorderRadius.circular(14)),
-                            child: Text(bubble ?? '', style: T.small.copyWith(color: C.ink)),
-                          ),
-                        ),
-                      ),
-                    ]),
+                    ),
                   ]),
                   const SizedBox(height: 14),
                   WeekStrip(selected: day, onPick: (d) => setState(() => day = d), progressOf: s.progress),
@@ -200,8 +175,6 @@ class _TodayState extends State<Today> {
                       onTap: () => addHabit(context),
                       child: Box(
                         child: Row(children: [
-                          const Panda(size: 56, body: false, mood: Mood.sad),
-                          const SizedBox(width: 12),
                           Expanded(child: Text('No habits yet. Add one?', style: T.label)),
                           const Icon(Icons.add_rounded, color: C.orange),
                         ]),
@@ -275,7 +248,11 @@ class _MissionCard extends StatelessWidget {
             duration: M.mid,
             transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
             child: perfect && isToday
-                ? const SizedBox(key: ValueKey('momo'), width: 52, height: 48, child: Panda(size: 52, body: false, mood: Mood.celebrate))
+                ? const Padding(
+                    key: ValueKey('party'),
+                    padding: EdgeInsets.all(4),
+                    child: Icon(Icons.celebration_rounded, color: C.onOrange, size: 26),
+                  )
                 : Pressable(
                     key: const ValueKey('tune'),
                     onTap: () => Navigator.of(context).push(sheetRoute(const SettingsScreen())),

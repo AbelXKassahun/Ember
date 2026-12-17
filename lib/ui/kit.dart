@@ -357,7 +357,6 @@ class FrequencyPicker extends StatelessWidget {
     'Every day': {1, 2, 3, 4, 5, 6, 7},
     'Weekdays': {1, 2, 3, 4, 5},
     'Weekends': {6, 7},
-    '3× week': {1, 3, 5},
   };
 
   bool _eq(Set<int> a, Set<int> b) => a.length == b.length && a.containsAll(b);
@@ -398,12 +397,12 @@ class Chip2 extends StatelessWidget {
             color: on ? color : C.card,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: Text(text, style: T.label.copyWith(color: on ? Colors.white : C.ink, fontSize: 13)),
+          child: Text(text, style: T.label.copyWith(color: on ? C.onOrange : C.ink, fontSize: 13)),
         ),
       );
 }
 
-/// Big scroll wheel for picking a time, like the drink picker in the Oasis pin.
+/// Big scroll wheel for picking a time: hour, minutes, AM/PM.
 class TimeWheel extends StatefulWidget {
   final Hm value;
   final ValueChanged<Hm> onChanged;
@@ -415,23 +414,45 @@ class TimeWheel extends StatefulWidget {
 }
 
 class _TimeWheelState extends State<TimeWheel> {
-  late int h = widget.value.h;
+  // Hour as 0..11 for 1..12.
+  late int hr = (widget.value.h % 12 == 0 ? 12 : widget.value.h % 12) - 1;
   late int m = (widget.value.m / 5).round() % 12;
-  late final _hc = FixedExtentScrollController(initialItem: h);
+  late int pm = widget.value.h >= 12 ? 1 : 0;
+  late final _hc = FixedExtentScrollController(initialItem: hr);
   late final _mc = FixedExtentScrollController(initialItem: m);
+  late final _pc = FixedExtentScrollController(initialItem: pm);
 
   @override
   void dispose() {
     _hc.dispose();
     _mc.dispose();
+    _pc.dispose();
     super.dispose();
   }
 
-  void _emit() => widget.onChanged(Hm(h, m * 5));
+  void _emit() => widget.onChanged(Hm((hr + 1) % 12 + pm * 12, m * 5));
 
-  Widget _wheel(FixedExtentScrollController c, int count, int selected, String Function(int) label, ValueChanged<int> on) {
+  Widget _wheel(FixedExtentScrollController c, int count, int selected, String Function(int) label, ValueChanged<int> on,
+      {bool loop = true, double width = 72}) {
+    Widget item(int i) {
+      final sel = i == selected;
+      return Center(
+        child: AnimatedDefaultTextStyle(
+          duration: M.fast,
+          style: TextStyle(
+            fontFamily: T.font,
+            fontSize: sel ? 34 : 24,
+            fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+            color: sel ? C.ink : C.faint,
+          ),
+          child: Text(label(i)),
+        ),
+      );
+    }
+
+    final items = List.generate(count, item);
     return SizedBox(
-      width: 78,
+      width: width,
       child: ListWheelScrollView.useDelegate(
         controller: c,
         itemExtent: 46,
@@ -443,23 +464,7 @@ class _TimeWheelState extends State<TimeWheel> {
           setState(() => on(i % count));
           _emit();
         },
-        childDelegate: ListWheelChildLoopingListDelegate(
-          children: List.generate(count, (i) {
-            final sel = i == selected;
-            return Center(
-              child: AnimatedDefaultTextStyle(
-                duration: M.fast,
-                style: TextStyle(
-                  fontFamily: T.font,
-                  fontSize: sel ? 34 : 24,
-                  fontWeight: sel ? FontWeight.w800 : FontWeight.w600,
-                  color: sel ? C.ink : C.faint,
-                ),
-                child: Text(label(i)),
-              ),
-            );
-          }),
-        ),
+        childDelegate: loop ? ListWheelChildLoopingListDelegate(children: items) : ListWheelChildListDelegate(children: items),
       ),
     );
   }
@@ -475,13 +480,62 @@ class _TimeWheelState extends State<TimeWheel> {
           decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(18)),
         ),
         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          _wheel(_hc, 24, h, (i) => i.toString().padLeft(2, '0'), (v) => h = v),
+          _wheel(_hc, 12, hr, (i) => '${i + 1}', (v) => hr = v),
           Text(':', style: T.h1.copyWith(color: C.muted)),
           _wheel(_mc, 12, m, (i) => (i * 5).toString().padLeft(2, '0'), (v) => m = v),
+          const SizedBox(width: 6),
+          _wheel(_pc, 2, pm, (i) => i == 0 ? 'AM' : 'PM', (v) => pm = v, loop: false, width: 80),
         ]),
       ]),
     );
   }
+}
+
+/// Opens a sheet with a [TimeWheel]. Returns the picked time, or null.
+Future<Hm?> pickTime(BuildContext context, {required Hm initial, String title = 'Pick a time', String done = 'Done'}) {
+  var t = initial;
+  return showModalBottomSheet<Hm>(
+    context: context,
+    backgroundColor: C.bg,
+    showDragHandle: true,
+    builder: (ctx) => Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: T.h2),
+        const SizedBox(height: 10),
+        TimeWheel(value: initial, onChanged: (v) => t = v, height: 180),
+        const SizedBox(height: 16),
+        PrimaryButton(done, onTap: () => Navigator.pop(ctx, t)),
+      ]),
+    ),
+  );
+}
+
+/// "−  3 times a week  +"
+class Stepper2 extends StatelessWidget {
+  final int value, min, max;
+  final String Function(int) label;
+  final ValueChanged<int> onChanged;
+  const Stepper2(
+      {super.key, required this.value, required this.min, required this.max, required this.label, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(26)),
+        child: Row(children: [
+          RoundIconButton(Icons.remove_rounded,
+              onTap: () => value > min ? onChanged(value - 1) : null, bg: C.raised, fg: value > min ? C.ink : C.faint, size: 40),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: M.fast,
+              child: Text(label(value), key: ValueKey(value), textAlign: TextAlign.center, style: T.h3),
+            ),
+          ),
+          RoundIconButton(Icons.add_rounded,
+              onTap: () => value < max ? onChanged(value + 1) : null, bg: C.raised, fg: value < max ? C.ink : C.faint, size: 40),
+        ]),
+      );
 }
 
 /// Fades and lifts its child in, after [delay]. For staggered lists.
@@ -548,9 +602,16 @@ class Field extends StatelessWidget {
   final int maxLines;
   final bool autofocus;
   final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
   final TextCapitalization caps;
   const Field(this.controller,
-      {super.key, required this.hint, this.maxLines = 1, this.autofocus = false, this.onChanged, this.caps = TextCapitalization.sentences});
+      {super.key,
+      required this.hint,
+      this.maxLines = 1,
+      this.autofocus = false,
+      this.onChanged,
+      this.onSubmitted,
+      this.caps = TextCapitalization.sentences});
 
   @override
   Widget build(BuildContext context) => TextField(
@@ -559,6 +620,7 @@ class Field extends StatelessWidget {
         maxLines: maxLines,
         minLines: 1,
         onChanged: onChanged,
+        onSubmitted: onSubmitted,
         textCapitalization: caps,
         style: T.body,
         decoration: InputDecoration(

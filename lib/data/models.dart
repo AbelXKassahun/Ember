@@ -8,17 +8,26 @@ class Habit {
   String emoji;
   int color;
 
-  /// Weekdays the habit is due. 1 = Monday ... 7 = Sunday.
+  /// Weekdays the habit is due, when [perWeek] is null. 1 = Monday ... 7 = Sunday.
   Set<int> days;
 
-  /// "HH:mm", or null for no reminder.
-  String? reminder;
+  /// "N times a week, any days". Null means "on set days" ([days]).
+  int? perWeek;
+
+  /// Ticks needed for one day to count as done. 1 for most habits.
+  int perDay;
+
+  /// Reminder times, "HH:mm", sorted. Empty for no reminders.
+  List<String> reminders;
 
   /// Day key the habit started.
   String created;
 
-  /// Day keys the habit was done.
+  /// Day keys the habit was fully done.
   Set<String> done;
+
+  /// Days with some ticks but not all of them yet, like 1 of 3.
+  Map<String, int> partial;
 
   Habit({
     required this.id,
@@ -26,12 +35,17 @@ class Habit {
     this.emoji = '✨',
     this.color = 0,
     Set<int>? days,
-    this.reminder,
+    this.perWeek,
+    this.perDay = 1,
+    List<String>? reminders,
     String? created,
     Set<String>? done,
+    Map<String, int>? partial,
   })  : days = days ?? {1, 2, 3, 4, 5, 6, 7},
+        reminders = (reminders ?? [])..sort(),
         created = created ?? keyOf(today()),
-        done = done ?? {};
+        done = done ?? {},
+        partial = partial ?? {};
 
   factory Habit.fromJson(Map<String, dynamic> j) => Habit(
         id: j['id'],
@@ -39,9 +53,15 @@ class Habit {
         emoji: j['emoji'] ?? '✨',
         color: j['color'] ?? 0,
         days: (j['days'] as List).map((e) => e as int).toSet(),
-        reminder: j['reminder'],
+        perWeek: j['perWeek'],
+        perDay: j['perDay'] ?? 1,
+        // Old saves had one "reminder".
+        reminders: j['reminders'] != null
+            ? (j['reminders'] as List).map((e) => e as String).toList()
+            : [if (j['reminder'] != null) j['reminder'] as String],
         created: j['created'],
         done: (j['done'] as List).map((e) => e as String).toSet(),
+        partial: (j['partial'] as Map?)?.map((k, v) => MapEntry(k as String, v as int)),
       );
 
   Map<String, dynamic> toJson() => {
@@ -50,30 +70,127 @@ class Habit {
         'emoji': emoji,
         'color': color,
         'days': days.toList()..sort(),
-        'reminder': reminder,
+        'perWeek': perWeek,
+        'perDay': perDay,
+        'reminders': [...reminders]..sort(),
         'created': created,
         'done': done.toList()..sort(),
+        'partial': partial,
       };
 
   Habit copy() => Habit.fromJson(toJson());
 
   DateTime get start => parseKey(created);
+  bool get weekly => perWeek != null;
 
-  bool isDue(DateTime d) => days.contains(d.weekday) && !dayOnly(d).isBefore(start);
-  bool isDone(DateTime d) => done.contains(keyOf(d));
+  /// "7:00 am, 1:00 pm"
+  String get remindersLabel => reminders.map((r) => Hm.tryParse(r)?.label ?? r).join(', ');
 
-  /// "Every day", "Weekdays", "Mon · Wed · Fri"
-  String get frequencyLabel {
-    if (days.length == 7) return 'Every day';
-    if (days.length == 5 && !days.contains(6) && !days.contains(7)) return 'Weekdays';
-    if (days.length == 2 && days.contains(6) && days.contains(7)) return 'Weekends';
-    final s = days.toList()..sort();
-    return s.map((d) => weekdayShort[d - 1]).join(' · ');
+  /// First reminder of the day, for sorting and short labels.
+  String? get reminder => reminders.isEmpty ? null : reminders.first;
+
+  /// Strictly due: skipping it counts as a miss. A weekly habit is never due on one
+  /// day; its weeks are what count.
+  bool isDue(DateTime d) => !weekly && days.contains(d.weekday) && !dayOnly(d).isBefore(start);
+
+  /// Shown in the day's list: due, or a weekly habit whose week still needs it.
+  bool showsOn(DateTime d) {
+    if (dayOnly(d).isBefore(start)) return false;
+    if (!weekly) return isDue(d);
+    if (isDone(d)) return true;
+    return doneInWeek(d, skip: d) < perWeek!;
   }
 
-  /// Days in a row. Today does not break the streak until it is over.
+  bool isDone(DateTime d) => done.contains(keyOf(d));
+
+  /// Ticks on a day, 0..perDay.
+  int count(DateTime d) {
+    final k = keyOf(d);
+    return done.contains(k) ? perDay : (partial[k] ?? 0);
+  }
+
+  /// One more tick. Once full, a tap clears the day.
+  void tap(DateTime d) {
+    final n = count(d);
+    setCount(d, n >= perDay ? 0 : n + 1);
+  }
+
+  /// Done or not done, all at once. For charts and past days.
+  void toggleDay(DateTime d) => setCount(d, isDone(d) ? 0 : perDay);
+
+  void setCount(DateTime d, int n) {
+    final k = keyOf(d);
+    done.remove(k);
+    partial.remove(k);
+    if (n >= perDay) {
+      done.add(k);
+    } else if (n > 0) {
+      partial[k] = n;
+    }
+  }
+
+  /// After perDay changes: full days in [partial] move to [done].
+  void tidy() {
+    perDay = perDay.clamp(1, 12);
+    for (final e in partial.entries.toList()) {
+      if (e.value >= perDay) {
+        partial.remove(e.key);
+        done.add(e.key);
+      }
+    }
+  }
+
+  /// Done days in the Monday-to-Sunday week holding [d].
+  int doneInWeek(DateTime d, {DateTime? skip}) {
+    final ws = weekStart(d);
+    var n = 0;
+    for (var i = 0; i < 7; i++) {
+      final x = addDays(ws, i);
+      if (skip != null && sameDay(x, skip)) continue;
+      if (isDone(x)) n++;
+    }
+    return n;
+  }
+
+  bool _weekMet(DateTime ws) => doneInWeek(ws) >= perWeek!;
+  bool _weekBeforeStart(DateTime ws) => addDays(ws, 6).isBefore(start);
+
+  /// "Every day", "Weekdays", "Mon · Wed · Fri", "3× a week", plus "· 2× a day".
+  String get frequencyLabel {
+    final String base;
+    if (weekly) {
+      base = perWeek == 1 ? 'Once a week' : '$perWeek× a week';
+    } else if (days.length == 7) {
+      base = 'Every day';
+    } else if (days.length == 5 && !days.contains(6) && !days.contains(7)) {
+      base = 'Weekdays';
+    } else if (days.length == 2 && days.contains(6) && days.contains(7)) {
+      base = 'Weekends';
+    } else {
+      final s = days.toList()..sort();
+      base = s.map((d) => weekdayShort[d - 1]).join(' · ');
+    }
+    return perDay > 1 ? '$base · $perDay× a day' : base;
+  }
+
+  /// "day" or "week": what one step of the streak is.
+  String get unit => weekly ? 'week' : 'day';
+
+  /// Days in a row (weeks in a row for a weekly habit).
+  /// Today (this week) does not break the streak until it is over.
   int currentStreak([DateTime? now]) {
-    var d = dayOnly(now ?? DateTime.now());
+    final end = dayOnly(now ?? DateTime.now());
+    if (weekly) {
+      var ws = weekStart(end);
+      var n = 0;
+      if (!_weekMet(ws)) ws = addDays(ws, -7);
+      while (!_weekBeforeStart(ws) && _weekMet(ws)) {
+        n++;
+        ws = addDays(ws, -7);
+      }
+      return n;
+    }
+    var d = end;
     var n = 0;
     if (!isDone(d)) d = addDays(d, -1);
     while (!d.isBefore(start)) {
@@ -90,6 +207,18 @@ class Habit {
   int bestStreak([DateTime? now]) {
     final end = dayOnly(now ?? DateTime.now());
     var best = 0, run = 0;
+    if (weekly) {
+      final cur = weekStart(end);
+      for (var ws = weekStart(start); !ws.isAfter(cur); ws = addDays(ws, 7)) {
+        if (_weekMet(ws)) {
+          run++;
+          if (run > best) best = run;
+        } else if (!sameDay(ws, cur)) {
+          run = 0;
+        }
+      }
+      return best;
+    }
     for (var d = start; !d.isAfter(end); d = addDays(d, 1)) {
       if (isDone(d)) {
         run++;
@@ -101,10 +230,20 @@ class Habit {
     return best;
   }
 
-  /// Due days missed in a row, up to yesterday. The "procrastination" count.
+  /// Misses in a row, up to yesterday (last week for a weekly habit).
+  /// The "procrastination" count, in [unit]s.
   int slipping([DateTime? now]) {
-    var d = addDays(dayOnly(now ?? DateTime.now()), -1);
+    final end = dayOnly(now ?? DateTime.now());
     var n = 0;
+    if (weekly) {
+      var ws = addDays(weekStart(end), -7);
+      while (!_weekBeforeStart(ws) && !_weekMet(ws)) {
+        n++;
+        ws = addDays(ws, -7);
+      }
+      return n;
+    }
+    var d = addDays(end, -1);
     while (!d.isBefore(start)) {
       if (isDone(d)) break;
       if (isDue(d)) n++;
@@ -113,9 +252,24 @@ class Habit {
     return n;
   }
 
-  /// Share of due days done over the last [span] days (0..1).
+  /// How well it went over the last [span] days (0..1).
+  /// Weekly habits: each week scores done/perWeek (at most 1).
   double rate({int span = 30, DateTime? now}) {
     final end = dayOnly(now ?? DateTime.now());
+    if (weekly) {
+      var sum = 0.0;
+      var n = 0;
+      final cur = weekStart(end);
+      for (var i = 0; i * 7 < span; i++) {
+        final ws = addDays(cur, -7 * i);
+        if (_weekBeforeStart(ws)) break;
+        final c = doneInWeek(ws);
+        if (i == 0 && c < perWeek!) continue; // this week still open
+        sum += (c / perWeek!).clamp(0, 1);
+        n++;
+      }
+      return n == 0 ? 0 : sum / n;
+    }
     var due = 0, hit = 0;
     for (var i = 0; i < span; i++) {
       final d = addDays(end, -i);
@@ -188,7 +342,7 @@ class Task {
 class Settings {
   String name;
 
-  /// When Momo asks you to plan tomorrow. "HH:mm".
+  /// When the app asks you to plan tomorrow. "HH:mm".
   String planTime;
   bool onboarded;
 

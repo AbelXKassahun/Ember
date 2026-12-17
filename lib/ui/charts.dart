@@ -6,7 +6,7 @@ import 'package:flutter/services.dart';
 import '../core/dates.dart';
 import '../core/theme.dart';
 import 'kit.dart';
-import 'panda.dart';
+import 'mark.dart';
 
 // ======================= Git-style heatmap =======================
 
@@ -474,7 +474,7 @@ const _milestones = {3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 250, 300, 365};
 
 bool isMilestone(int streak) => _milestones.contains(streak) || (streak > 365 && streak % 50 == 0);
 
-/// Full screen streak party: confetti, Momo dancing, the flame and the number rolling up.
+/// Full screen streak party: confetti, the grid mark, the flame and the number rolling up.
 Future<void> celebrate(BuildContext context, {required int streak, required String title, String? subtitle}) async {
   HapticFeedback.heavyImpact();
   await Navigator.of(context).push(PageRouteBuilder(
@@ -540,7 +540,8 @@ class _CelebrationState extends State<_Celebration> with TickerProviderStateMixi
                 final s = Curves.elasticOut.transform(_pop.value);
                 final f = Curves.easeOut.transform((_pop.value * 1.6).clamp(0, 1));
                 return Column(mainAxisSize: MainAxisSize.min, children: [
-                  Transform.scale(scale: s, child: const Panda(size: 170, mood: Mood.celebrate)),
+                  Transform.scale(scale: s, child: const AnimatedAppMark(size: 120)),
+                  const SizedBox(height: 14),
                   const SizedBox(height: 8),
                   Transform.scale(
                     scale: s,

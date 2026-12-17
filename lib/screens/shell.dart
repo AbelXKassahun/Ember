@@ -1,4 +1,3 @@
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -264,13 +263,6 @@ class _Fab extends StatelessWidget {
       ),
     ]);
   }
-}
-
-/// A short cheer line from Momo when you tap the avatar.
-String momoLine(Random r, {required double progress}) {
-  if (progress >= 1) return 'Perfect day! 🔥';
-  const lines = ['One step at a time', 'You got this', 'Small wins count', 'Keep the flame going'];
-  return lines[r.nextInt(lines.length)];
 }
 
 String dayTitle(DateTime d) {

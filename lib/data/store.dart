@@ -121,21 +121,23 @@ class Store extends ChangeNotifier {
     _commit();
   }
 
-  /// Ticks or unticks a habit. Returns the new streak when it was ticked.
+  /// One tap on a habit's check: one more tick, or clear it once full.
+  /// Returns the new streak when this tap finished the day.
   int? toggleHabit(Habit h, DateTime day) {
-    final k = keyOf(day);
-    int? streak;
-    if (h.done.contains(k)) {
-      h.done.remove(k);
-    } else {
-      h.done.add(k);
-      streak = h.currentStreak();
-    }
+    final was = h.isDone(day);
+    h.tap(day);
     _commit();
-    return streak;
+    return !was && h.isDone(day) ? h.currentStreak() : null;
   }
 
-  List<Habit> dueOn(DateTime day) => habits.where((h) => h.isDue(day)).toList()
+  /// Done or not done in one go. For charts and past days.
+  void toggleHabitDay(Habit h, DateTime day) {
+    h.toggleDay(day);
+    _commit();
+  }
+
+  /// Habits for one day's list: due ones, plus weekly ones the week still needs.
+  List<Habit> dueOn(DateTime day) => habits.where((h) => h.showsOn(day)).toList()
     ..sort((a, b) => (Hm.tryParse(a.reminder)?.minutes ?? 9999).compareTo(Hm.tryParse(b.reminder)?.minutes ?? 9999));
 
   // ---------- tasks ----------
@@ -242,11 +244,12 @@ class Store extends ChangeNotifier {
     final r = Random(7);
     final t0 = today();
     final start = keyOf(addDays(t0, -120));
-    Habit mk(String n, String e, int c, Set<int> days, String? rem, double p) {
-      final h = Habit(id: newId() + n, name: n, emoji: e, color: c, days: days, reminder: rem, created: start);
+    Habit mk(String n, String e, int c, Set<int> days, List<String> rem, double p, {int? perWeek, int perDay = 1}) {
+      final h = Habit(
+          id: newId() + n, name: n, emoji: e, color: c, days: days, reminders: rem, created: start, perWeek: perWeek, perDay: perDay);
       for (var i = 1; i < 120; i++) {
         final d = addDays(t0, -i);
-        if (h.isDue(d) && r.nextDouble() < p * (0.6 + i / 300)) h.done.add(keyOf(d));
+        if ((h.isDue(d) || h.weekly) && r.nextDouble() < p * (0.6 + i / 300)) h.done.add(keyOf(d));
       }
       for (var i = 1; i < 6; i++) {
         h.done.add(keyOf(addDays(t0, -i)));
@@ -256,12 +259,12 @@ class Store extends ChangeNotifier {
 
     settings = Settings(name: 'Abel', onboarded: true);
     habits = [
-      mk('Drink water', '💧', 0, {1, 2, 3, 4, 5, 6, 7}, '08:00', .9),
-      mk('Meditate', '🧘', 1, {1, 2, 3, 4, 5, 6, 7}, '07:00', .7),
-      mk('Stretch', '🤸', 2, {1, 3, 5}, '18:00', .6),
-      mk('Read 10 pages', '📚', 3, {1, 2, 3, 4, 5}, '21:00', .5),
+      mk('Drink water', '💧', 0, {1, 2, 3, 4, 5, 6, 7}, ['08:00', '13:00', '18:00'], .9, perDay: 3),
+      mk('Meditate', '🧘', 1, {1, 2, 3, 4, 5, 6, 7}, ['07:00'], .7),
+      mk('Stretch', '🤸', 2, {1, 2, 3, 4, 5, 6, 7}, ['18:00'], .45, perWeek: 3),
+      mk('Read 10 pages', '📚', 3, {1, 2, 3, 4, 5}, ['21:00'], .5),
     ];
-    habits[0].done.add(keyOf(t0));
+    habits[0].setCount(t0, 2);
     tasks = [
       Task(id: 'a', title: 'Ship the landing page', note: 'Hero + pricing', emoji: '🚀', date: keyOf(t0), time: '10:00', done: true),
       Task(id: 'b', title: 'Call mom', emoji: '📞', color: 2, date: keyOf(t0), time: '13:30'),

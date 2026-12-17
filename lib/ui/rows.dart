@@ -211,7 +211,13 @@ class HabitTile extends StatelessWidget {
     final slip = habit.slipping();
     final bad = !done && streak == 0 && slip >= 2;
     final emoji = Text(habit.emoji, style: const TextStyle(fontSize: 22, height: 1.1));
-    final time = habit.reminder == null ? '' : ' · ${RoutineRow._short(habit.reminder!)}';
+    final unit = habit.unit;
+    final extra = [
+      if (habit.weekly) '${habit.doneInWeek(day)}/${habit.perWeek} this week',
+      if (habit.reminder != null)
+        RoutineRow._short(habit.reminder!) + (habit.reminders.length > 1 ? ' +${habit.reminders.length - 1}' : ''),
+    ];
+    final time = extra.isEmpty ? '' : ' · ${extra.join(' · ')}';
 
     return Pressable(
       onTap: onTap,
@@ -230,7 +236,7 @@ class HabitTile extends StatelessWidget {
                   : Hero(tag: heroTag!, child: Material(type: MaterialType.transparency, child: emoji)),
             ),
             const Spacer(),
-            _CheckButton(done: done, enabled: canCheck, onTap: onCheck),
+            _CheckButton(done: done, count: habit.count(day), of: habit.perDay, enabled: canCheck, onTap: onCheck),
           ]),
           const SizedBox(height: 6),
           AnimatedDefaultTextStyle(
@@ -252,7 +258,7 @@ class HabitTile extends StatelessWidget {
                 duration: M.mid,
                 style: T.small.copyWith(color: bad ? C.rust : sub, fontWeight: FontWeight.w600),
                 child: Text(
-                  bad ? 'days skipped$time' : 'day streak$time',
+                  bad ? '${unit}s skipped$time' : '$unit streak$time',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -273,45 +279,88 @@ class HabitTile extends StatelessWidget {
   }
 }
 
+/// Round check. For a habit done several times a day it fills up as a ring
+/// and shows "1/3" until the last tick.
 class _CheckButton extends StatelessWidget {
   final bool done, enabled;
+  final int count, of;
   final VoidCallback onTap;
-  const _CheckButton({required this.done, required this.enabled, required this.onTap});
+  const _CheckButton({required this.done, required this.enabled, required this.onTap, this.count = 0, this.of = 1});
 
   @override
-  Widget build(BuildContext context) => Pressable(
-        onTap: enabled ? onTap : null,
-        scale: .8,
-        child: AnimatedContainer(
-          duration: M.mid,
-          curve: Curves.easeOutBack,
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: done ? C.onOrange.withValues(alpha: .12) : C.raised,
-            shape: BoxShape.circle,
-            border: Border.all(color: done ? C.onOrange.withValues(alpha: .25) : C.line),
-          ),
-          child: AnimatedSwitcher(
+  Widget build(BuildContext context) {
+    final partial = !done && count > 0;
+    return Pressable(
+      onTap: enabled ? onTap : null,
+      scale: .8,
+      child: AnimatedContainer(
+        duration: M.mid,
+        curve: Curves.easeOutBack,
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: done ? C.onOrange.withValues(alpha: .12) : C.raised,
+          shape: BoxShape.circle,
+          border: Border.all(color: done ? C.onOrange.withValues(alpha: .25) : C.line),
+        ),
+        child: Stack(alignment: Alignment.center, children: [
+          if (of > 1 && !done)
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: count / of),
+              duration: M.mid,
+              builder: (_, v, _) => CustomPaint(size: const Size(40, 40), painter: _Arc(v)),
+            ),
+          AnimatedSwitcher(
             duration: M.mid,
             switchInCurve: Curves.easeOutBack,
             transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
             child: done
-                ? const Icon(Icons.check_rounded, key: ValueKey(1), color: C.onOrange, size: 20)
-                : Container(
-                    key: const ValueKey(0),
-                    width: 8,
-                    height: 8,
-                    decoration: BoxDecoration(color: enabled ? C.orange : C.faint, shape: BoxShape.circle),
-                  ),
+                ? const Icon(Icons.check_rounded, key: ValueKey('done'), color: C.onOrange, size: 20)
+                : partial
+                    ? Text('$count/$of',
+                        key: ValueKey('n$count'),
+                        style: T.tiny.copyWith(color: C.ink, fontWeight: FontWeight.w700, fontSize: 11))
+                    : Container(
+                        key: const ValueKey('dot'),
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(color: enabled ? C.orange : C.faint, shape: BoxShape.circle),
+                      ),
           ),
-        ),
-      );
+        ]),
+      ),
+    );
+  }
+}
+
+class _Arc extends CustomPainter {
+  final double v;
+  _Arc(this.v);
+
+  @override
+  void paint(Canvas c, Size s) {
+    if (v <= 0) return;
+    c.drawArc(
+      Rect.fromLTWH(2, 2, s.width - 4, s.height - 4),
+      -pi / 2,
+      2 * pi * v,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round
+        ..color = C.orange,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _Arc o) => o.v != v;
 }
 
 /// Git-style commit chart for one habit: weeks as columns, Mon..Sun as rows.
 /// Fits as many weeks as the width allows, ending with this week.
-/// Done = [on]. Due but missed = [off]. Not due = a small dot.
+/// Done = [on]. Partly done (1 of 3) = [on], faded. Due but missed = [off].
+/// Not due = a small dot. Weekly habits have no "not due" days.
 class CommitGrid extends StatelessWidget {
   final Habit habit;
   final DateTime? day;
@@ -401,10 +450,12 @@ class _CommitPainter extends CustomPainter {
         final dayAt = addDays(firstMonday, w * 7 + d);
         if (dayAt.isAfter(now)) continue;
         final rect = Rect.fromLTWH(w * (cell + gap), d * (cell + gap), cell, cell);
-        if (habit.isDone(dayAt)) {
-          fill.color = on.withValues(alpha: on.a * a);
+        final n = habit.count(dayAt);
+        if (n > 0) {
+          final part = habit.isDone(dayAt) ? 1.0 : .25 + .45 * n / habit.perDay;
+          fill.color = on.withValues(alpha: on.a * a * part);
           canvas.drawRRect(RRect.fromRectAndRadius(rect, r), fill);
-        } else if (dayAt.isBefore(habit.start) || !habit.isDue(dayAt)) {
+        } else if (dayAt.isBefore(habit.start) || (!habit.weekly && !habit.isDue(dayAt))) {
           fill.color = off.withValues(alpha: off.a * a);
           canvas.drawCircle(rect.center, cell * .16, fill);
         } else {

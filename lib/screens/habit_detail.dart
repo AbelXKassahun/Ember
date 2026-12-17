@@ -6,7 +6,6 @@ import '../data/models.dart';
 import '../data/store.dart';
 import '../ui/charts.dart';
 import '../ui/kit.dart';
-import '../ui/panda.dart';
 import 'editors.dart';
 
 class HabitDetail extends StatelessWidget {
@@ -26,6 +25,7 @@ class HabitDetail extends StatelessWidget {
             final col = HabitColor.of(h.color);
             final cur = h.currentStreak(), best = h.bestStreak(), slip = h.slipping();
             final todayDone = h.isDone(today());
+            final ticks = h.count(today());
             return ListView(
               padding: const EdgeInsets.fromLTRB(22, 10, 22, 30),
               physics: const BouncingScrollPhysics(),
@@ -42,7 +42,7 @@ class HabitDetail extends StatelessWidget {
                 const SizedBox(height: 4),
                 Center(
                   child: Text(
-                    '${h.frequencyLabel}${h.reminder != null ? ' · ${Hm.tryParse(h.reminder)!.label}' : ''}',
+                    '${h.frequencyLabel}${h.reminder != null ? ' · ${h.remindersLabel}' : ''}',
                     style: T.small,
                   ),
                 ),
@@ -59,16 +59,17 @@ class HabitDetail extends StatelessWidget {
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           RollingNumber(cur,
-                              suffix: cur == 1 ? ' day' : ' days',
+                              suffix: cur == 1 ? ' ${h.unit}' : ' ${h.unit}s',
                               style: T.h1.copyWith(color: cur > 0 ? C.orange : C.muted, fontWeight: FontWeight.w800)),
-                          Text('current streak', style: T.small),
+                          Text(h.weekly ? 'week streak · ${h.doneInWeek(today())}/${h.perWeek} this week' : 'current streak',
+                              style: T.small),
                         ]),
                       ),
                       Pressable(
                         onTap: () async {
                           final streak = s.toggleHabit(h, today());
                           if (streak != null && isMilestone(streak) && context.mounted) {
-                            await celebrate(context, streak: streak, title: '$streak day streak!', subtitle: h.name);
+                            await celebrate(context, streak: streak, title: '$streak ${h.unit} streak!', subtitle: h.name);
                           }
                         },
                         child: AnimatedContainer(
@@ -78,7 +79,7 @@ class HabitDetail extends StatelessWidget {
                             color: todayDone ? col.soft : C.orange,
                             borderRadius: BorderRadius.circular(22),
                           ),
-                          child: Text(todayDone ? 'Done ✓' : 'Do it',
+                          child: Text(todayDone ? 'Done ✓' : (h.perDay > 1 ? 'Do it · $ticks/${h.perDay}' : 'Do it'),
                               style: T.button.copyWith(color: todayDone ? C.ink : C.onOrange)),
                         ),
                       ),
@@ -105,11 +106,9 @@ class HabitDetail extends StatelessWidget {
                       color: C.peach,
                       radius: 24,
                       child: Row(children: [
-                        const Panda(size: 64, body: false, mood: Mood.sad),
-                        const SizedBox(width: 12),
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('Skipped $slip days', style: T.h3),
+                            Text('Skipped $slip ${h.unit}s', style: T.h3),
                             const SizedBox(height: 2),
                             Text('Just 2 minutes today restarts the flame.',
                                 style: T.small.copyWith(color: C.ink.withValues(alpha: .65))),
@@ -134,8 +133,13 @@ class HabitDetail extends StatelessWidget {
                       Heatmap(
                         weeks: 18,
                         palette: Heatmap.paletteFor(col.strong),
-                        level: (d) => h.isDone(d) ? 4 : (h.isDue(d) ? 0 : -1),
-                        onTap: (d) => s.toggleHabit(h, d),
+                        level: (d) {
+                          final n = h.count(d);
+                          if (n >= h.perDay) return 4;
+                          if (n > 0) return 2;
+                          return h.isDue(d) || (h.weekly && !d.isBefore(h.start)) ? 0 : -1;
+                        },
+                        onTap: (d) => s.toggleHabitDay(h, d),
                       ),
                       const SizedBox(height: 8),
                       Text('Tap a day to fix a missed check.', style: T.tiny),

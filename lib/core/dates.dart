@@ -16,6 +16,9 @@ DateTime parseKey(String k) {
 /// Adds days by calendar date, so daylight-saving shifts never skip a day.
 DateTime addDays(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 
+/// The Monday of the week holding [d].
+DateTime weekStart(DateTime d) => addDays(dayOnly(d), -(d.weekday - 1));
+
 bool sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
 const weekdayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
