@@ -255,6 +255,8 @@ data class State(
     val name: String,
     val planTime: LocalTime,
     val onboarded: Boolean,
+    /** List habits in the Today widget next to tasks. */
+    val habitsInList: Boolean,
     val habits: List<Habit>,
     val tasks: List<Task>,
     val quits: List<Quit> = emptyList(),
@@ -316,7 +318,7 @@ data class State(
             if (s.isNullOrEmpty() || s == "null") null else runCatching { LocalTime.parse(s) }.getOrNull()
 
         fun parse(raw: String?): State {
-            if (raw.isNullOrEmpty()) return State("", LocalTime.of(21, 30), false, emptyList(), emptyList())
+            if (raw.isNullOrEmpty()) return State("", LocalTime.of(21, 30), false, false, emptyList(), emptyList())
             val j = JSONObject(raw)
             val s = j.optJSONObject("settings") ?: JSONObject()
             val habits = mutableListOf<Habit>()
@@ -386,6 +388,7 @@ data class State(
                 name = s.optString("name"),
                 planTime = time(s.optString("planTime")) ?: LocalTime.of(21, 30),
                 onboarded = s.optBoolean("onboarded"),
+                habitsInList = s.optBoolean("habitsInList", false),
                 habits = habits,
                 tasks = tasks,
             )

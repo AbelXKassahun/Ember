@@ -349,16 +349,22 @@ class Settings {
   /// One line on the big orange card, like "to become happier".
   String mission;
 
-  Settings({this.name = '', this.planTime = '21:30', this.onboarded = false, this.mission = ''});
+  /// List habits in the Today widget next to tasks. Off by default.
+  bool habitsInList;
+
+  Settings(
+      {this.name = '', this.planTime = '21:30', this.onboarded = false, this.mission = '', this.habitsInList = false});
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
         name: j['name'] ?? '',
         planTime: j['planTime'] ?? '21:30',
         onboarded: j['onboarded'] ?? false,
         mission: j['mission'] ?? '',
+        habitsInList: j['habitsInList'] ?? false,
       );
 
-  Map<String, dynamic> toJson() => {'name': name, 'planTime': planTime, 'onboarded': onboarded, 'mission': mission};
+  Map<String, dynamic> toJson() =>
+      {'name': name, 'planTime': planTime, 'onboarded': onboarded, 'mission': mission, 'habitsInList': habitsInList};
 }
 
 /// A habit to quit. Tracks the time since the last slip.

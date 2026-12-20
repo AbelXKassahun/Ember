@@ -55,7 +55,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
             const SizedBox(height: 20),
             const Label('Home screen widgets'),
-            _WidgetTile('📋', 'Today', 'Tick tasks and habits right from home', 'today'),
+            _WidgetTile('📋', 'Today', 'Tick off today’s tasks right from home', 'today'),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Box(
+                padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+                radius: 20,
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Habits in the Today list', style: T.label),
+                      Text('Show today’s habits next to your tasks', style: T.small),
+                    ]),
+                  ),
+                  Toggle(
+                    value: s.settings.habitsInList,
+                    onChanged: (v) => setState(() => s.setHabitsInList(v)),
+                  ),
+                ]),
+              ),
+            ),
             _WidgetTile('🔥', 'Habit commits', 'Each habit’s chart and streak, plus time since for quits. Tap to flip.', 'pulse'),
             _WidgetTile('🎯', 'Day score', 'Today’s ring and your day streak', 'momo'),
             const SizedBox(height: 20),

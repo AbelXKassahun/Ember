@@ -87,6 +87,11 @@ class Store extends ChangeNotifier {
     _commit();
   }
 
+  void setHabitsInList(bool on) {
+    settings.habitsInList = on;
+    _commit();
+  }
+
   void setMission(String mission) {
     settings.mission = mission;
     _commit();
