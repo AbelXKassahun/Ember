@@ -99,6 +99,25 @@ class _ShellState extends State<Shell> {
             child: tab == 0 ? const Today(key: ValueKey('today')) : const Progress(key: ValueKey('progress')),
           ),
         ),
+        // Fade behind the status bar, so scrolled content doesn't run under the clock.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: MediaQuery.paddingOf(context).top + 14,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [C.bg, C.bg.withValues(alpha: .92), C.bg.withValues(alpha: 0)],
+                  stops: const [0, .7, 1],
+                ),
+              ),
+            ),
+          ),
+        ),
         // Scrim when the + menu is open.
         IgnorePointer(
           ignoring: !fabOpen,

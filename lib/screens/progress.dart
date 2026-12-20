@@ -172,7 +172,7 @@ class _StreakRow extends StatelessWidget {
                   Text(h.name, style: T.h3, maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 2),
                   Text(
-                    bad ? 'Skipped $slip days · best $best' : 'Best $best · ${(h.rate() * 100).round()}% last 30 days',
+                    bad ? 'Skipped $slip ${h.unit}s · best $best' : 'Best $best · ${(h.rate() * 100).round()}% last 30 days',
                     style: T.small.copyWith(color: bad ? C.rust : C.muted),
                   ),
                 ]),
@@ -180,7 +180,7 @@ class _StreakRow extends StatelessWidget {
               const SizedBox(width: 10),
               Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 CountUp(bad ? slip : cur, style: T.big.copyWith(fontSize: 32, color: bad ? C.rust : col.strong)),
-                Text(bad ? 'DAYS SKIPPED' : 'DAY STREAK', style: T.caps),
+                Text((bad ? '${h.unit}s skipped' : '${h.unit} streak').toUpperCase(), style: T.caps),
               ]),
             ]),
             const SizedBox(height: 12),
