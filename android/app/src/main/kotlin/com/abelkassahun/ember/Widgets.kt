@@ -35,7 +35,6 @@ object Widgets {
     fun updateAll(ctx: Context) {
         TodayWidget.update(ctx)
         PulseWidget.update(ctx)
-        QuitWidget.update(ctx)
         MomoWidget.update(ctx)
     }
 
@@ -49,12 +48,6 @@ object Widgets {
 
     /** Which page each tap-to-flip widget shows. Kept apart from the app's own data. */
     fun pages(ctx: Context) = ctx.getSharedPreferences("ember_widget_pages", Context.MODE_PRIVATE)
-
-    /** A tap that tells [cls] to show its next page. */
-    fun flipIntent(ctx: Context, cls: Class<*>, action: String, id: Int): PendingIntent {
-        val i = Intent(ctx, cls).setAction(action).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-        return PendingIntent.getBroadcast(ctx, 200 + id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    }
 
     fun ids(ctx: Context, cls: Class<*>): IntArray =
         AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, cls))
@@ -252,7 +245,7 @@ class TodayWidget : AppWidgetProvider() {
     }
 }
 
-// ======================= Habit commits: one swipeable card per habit =======================
+// ======================= Habit commits: one page per habit, then one per quit. Tap to flip. =======================
 
 class PulseWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) = update(ctx)
@@ -285,19 +278,24 @@ class PulseWidget : AppWidgetProvider() {
             val ids = Widgets.ids(ctx, PulseWidget::class.java)
             if (ids.isEmpty()) return
             val mgr = AppWidgetManager.getInstance(ctx)
-            // Slipping habits first, so the ones you are dodging come up first.
-            val habits = Data.load(ctx).habits.sortedWith(
+            val state = Data.load(ctx)
+            // Slipping habits first, so the ones you are dodging come up first. Quits come after.
+            val habits = state.habits.sortedWith(
                 compareByDescending<Habit> { it.currentStreak() == 0 && it.slipping() >= 2 }.thenByDescending { it.currentStreak() },
             )
+            val quits = state.quits
+            val total = habits.size + quits.size
             for (id in ids) {
                 val (w, h) = Widgets.sizeDp(ctx, id, 350f, 180f)
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_pulse)
-                if (habits.isEmpty()) {
+                if (total == 0) {
                     rv.setImageViewBitmap(R.id.page, Draw.note(ctx, w, h, "Add your first habit in Ember", Palette.BG))
                     rv.setOnClickPendingIntent(R.id.root, Widgets.openApp(ctx, "addHabit", 23))
                 } else {
-                    val i = Math.floorMod(pages(ctx).getInt("page_$id", 0), habits.size)
-                    rv.setImageViewBitmap(R.id.page, card(ctx, w, h, habits[i], i, habits.size))
+                    val i = Math.floorMod(pages(ctx).getInt("page_$id", 0), total)
+                    val page = if (i < habits.size) card(ctx, w, h, habits[i], i, total)
+                    else quitCard(ctx, w, h, quits[i - habits.size], i, total)
+                    rv.setImageViewBitmap(R.id.page, page)
                     val flip = Intent(ctx, PulseWidget::class.java)
                         .setAction(ACTION_FLIP)
                         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
@@ -346,55 +344,6 @@ class PulseWidget : AppWidgetProvider() {
             if (gh > 20f) Draw.commits(c, habit, 0f, top, iw, gh, Palette.strong(habit.color), Palette.TRACK, maxCell = 40f)
             return pad.bmp
         }
-    }
-}
-
-// ======================= Time since: one quit per page, tap to flip =======================
-
-class QuitWidget : AppWidgetProvider() {
-    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) = update(ctx)
-
-    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) = update(ctx)
-
-    override fun onReceive(ctx: Context, intent: Intent) {
-        if (intent.action == ACTION_FLIP) {
-            val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
-            val prefs = Widgets.pages(ctx)
-            prefs.edit().putInt("page_$id", prefs.getInt("page_$id", 0) + 1).apply()
-            update(ctx)
-            return
-        }
-        super.onReceive(ctx, intent)
-    }
-
-    override fun onDeleted(ctx: Context, ids: IntArray) {
-        val e = Widgets.pages(ctx).edit()
-        for (id in ids) e.remove("page_$id")
-        e.apply()
-    }
-
-    companion object {
-        const val ACTION_FLIP = "com.abelkassahun.ember.FLIP_QUIT"
-
-        fun update(ctx: Context) {
-            val ids = Widgets.ids(ctx, QuitWidget::class.java)
-            if (ids.isEmpty()) return
-            val mgr = AppWidgetManager.getInstance(ctx)
-            val quits = Data.load(ctx).quits
-            for (id in ids) {
-                val (w, h) = Widgets.sizeDp(ctx, id, 350f, 180f)
-                val rv = RemoteViews(ctx.packageName, R.layout.widget_pulse)
-                if (quits.isEmpty()) {
-                    rv.setImageViewBitmap(R.id.page, Draw.note(ctx, w, h, "Quitting something? Tap to add it", Palette.BG))
-                    rv.setOnClickPendingIntent(R.id.root, Widgets.openApp(ctx, "addQuit", 24))
-                } else {
-                    val i = Math.floorMod(Widgets.pages(ctx).getInt("page_$id", 0), quits.size)
-                    rv.setImageViewBitmap(R.id.page, card(ctx, w, h, quits[i], i, quits.size))
-                    rv.setOnClickPendingIntent(R.id.root, Widgets.flipIntent(ctx, QuitWidget::class.java, ACTION_FLIP, id))
-                }
-                mgr.updateAppWidget(id, rv)
-            }
-        }
 
         private fun span(d: java.time.Duration): String = when {
             d.toDays() > 0 -> "${d.toDays()}d ${d.toHours() % 24}h"
@@ -402,8 +351,8 @@ class QuitWidget : AppWidgetProvider() {
             else -> "${d.toMinutes()}m"
         }
 
-        /** One quit: name on the left, days clean big on the right, clean/slip chart below. */
-        fun card(ctx: Context, w: Float, h: Float, q: Quit, index: Int, count: Int): Bitmap {
+        /** One quit page: name on the left, days clean big on the right, clean/slip chart below. */
+        fun quitCard(ctx: Context, w: Float, h: Float, q: Quit, index: Int, count: Int): Bitmap {
             val pad = Draw.Pad(ctx, w, h, Palette.BG)
             val c = pad.c
             val m = 14f

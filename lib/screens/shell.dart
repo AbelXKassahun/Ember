@@ -69,7 +69,7 @@ class _ShellState extends State<Shell> {
             Navigator.of(context).push(fadeRoute(HabitDetail(id: id)));
           }
         }
-        // "quit:<id>" from the Time since widget.
+        // "quit:<id>" opens a quit.
         if (a.startsWith('quit:')) {
           final id = a.substring(5);
           if (Store.i.quits.any((q) => q.id == id)) {
