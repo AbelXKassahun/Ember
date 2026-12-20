@@ -31,13 +31,17 @@ const emojiGroups = <String, List<String>>{
 };
 
 /// Opens the emoji picker. Returns the chosen emoji, or null.
-Future<String?> pickEmoji(BuildContext context, {required String current}) => showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: C.bg,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => _EmojiSheet(current: current),
-    );
+Future<String?> pickEmoji(BuildContext context, {required String current}) {
+  // Drop focus first, or the keyboard jumps back up when the sheet closes.
+  FocusManager.instance.primaryFocus?.unfocus();
+  return showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: C.bg,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (_) => _EmojiSheet(current: current),
+  );
+}
 
 class _EmojiSheet extends StatefulWidget {
   final String current;

@@ -494,6 +494,7 @@ class _TimeWheelState extends State<TimeWheel> {
 /// Opens a sheet with a [TimeWheel]. Returns the picked time, or null.
 Future<Hm?> pickTime(BuildContext context, {required Hm initial, String title = 'Pick a time', String done = 'Done'}) {
   var t = initial;
+  FocusManager.instance.primaryFocus?.unfocus();
   return showModalBottomSheet<Hm>(
     context: context,
     backgroundColor: C.bg,

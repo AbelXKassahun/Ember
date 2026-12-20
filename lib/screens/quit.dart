@@ -67,7 +67,14 @@ class _Ticker extends StatefulWidget {
 }
 
 class _TickerState extends State<_Ticker> {
-  late final Timer _t = Timer.periodic(widget.every, (_) => setState(() {}));
+  late final Timer _t;
+
+  @override
+  void initState() {
+    super.initState();
+    // Not a lazy field: a lazy timer would only start when dispose() touches it.
+    _t = Timer.periodic(widget.every, (_) => setState(() {}));
+  }
 
   @override
   void dispose() {
