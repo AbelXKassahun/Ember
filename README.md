@@ -1,11 +1,67 @@
+<p align="center">
+  <img src="docs/banner.png" alt="Ember: habits, daily tasks and quit trackers" width="100%">
+</p>
+
 # Ember
 
-Habits and daily tasks, with Momo the red panda. Android only.
+Habits, daily tasks and quit trackers for Android, with git-style commit charts in the app and on your home screen.
+
+Built with Flutter. The home screen widgets, reminders and storage are plain Kotlin. No pub packages.
+
+## Screens
+
+| Today | Habit | Quit tracker | Progress |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screens/01-today.png" width="200"> | <img src="docs/screens/03-habit.png" width="200"> | <img src="docs/screens/04-quit.png" width="200"> | <img src="docs/screens/05-progress.png" width="200"> |
+| Mission, day score and your routine | Streak, stats and full history | Time since your last slip | Consistency and 30-day rates |
+
+| Routine | Streaks | Habit editor | Emoji picker |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screens/02-routine.png" width="200"> | <img src="docs/screens/06-streaks.png" width="200"> | <img src="docs/screens/08-editor-schedule.png" width="200"> | <img src="docs/screens/10-emoji.png" width="200"> |
+| Each habit with its own chart | One commit chart per habit | Times a day, times a week, reminders | 198 emoji in 6 groups, or type any |
+
+## Home screen widgets
+
+| Today | Habit commits | Habit commits: quit page |
+| :---: | :---: | :---: |
+| <img src="docs/widgets/today.png" width="270"> | <img src="docs/widgets/habit.png" width="270"> | <img src="docs/widgets/quit.png" width="270"> |
+| Tick off tasks from home | Tap to flip to the next habit | Quits share the same widget |
+
+The widgets draw their own text and charts as images, so they use the app's font (Urbanist) and fit any widget size.
+
+## Features
+
+**Habits**
+- Every day, weekdays, weekends or set days.
+- Times a week: "3× a week, any days". The streak counts in weeks.
+- Times a day: "Drink water 3×". The check fills as a ring: 1/3, 2/3, done.
+- More than one reminder per habit, with AM/PM times.
+- A "Show in the Today widget" switch per habit.
+
+**Tasks**
+- Today, tomorrow or any date, with an optional time and reminder.
+- An evening "plan tomorrow" nudge at a time you pick.
+
+**Quit trackers**
+- Counts the days, hours and minutes since your last slip.
+- "I slipped" resets the clock. You can undo it.
+- Private mode shows "🔒 Private" everywhere, so the name stays yours.
+- Best run, slip count and a clean/slip chart.
+
+**Progress**
+- Day score ring, all-time checks, a consistency heatmap and 30-day rate bars.
+- A commit chart and streak for every habit.
 
 ## Run it
 
 ```bash
 flutter run
+```
+
+With 4 months of sample data (skips onboarding):
+
+```bash
+flutter run --dart-define=DEMO=true
 ```
 
 Install the release build on a plugged-in phone:
@@ -14,37 +70,36 @@ Install the release build on a plugged-in phone:
 flutter build apk --release --split-per-abi && adb install build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 ```
 
+Run the tests:
+
+```bash
+flutter test
+```
+
 ## Where things are
 
 | What | File |
 | --- | --- |
 | Colors, fonts, motion timings | `lib/core/theme.dart` |
-| Habit / task data, streak rules | `lib/data/models.dart` |
+| Habit, task and quit data, streak rules | `lib/data/models.dart` |
 | App state, save, progress math | `lib/data/store.dart` |
 | Flutter ↔ Kotlin calls | `lib/data/bridge.dart` ↔ `android/.../MainActivity.kt` |
-| Momo (drawn in code) | `lib/ui/panda.dart` |
+| Commit charts, quit chart, habit tiles | `lib/ui/rows.dart` |
 | Heatmap, pill bars, ring, flame, confetti | `lib/ui/charts.dart` |
-| Buttons, check circle, week strip, time wheel | `lib/ui/kit.dart` |
+| Buttons, steppers, week strip, AM/PM time wheel | `lib/ui/kit.dart` |
+| Emoji picker | `lib/ui/emoji_picker.dart` |
+| App mark (icon and splash) | `lib/ui/mark.dart` |
 | Screens | `lib/screens/` |
 | Streak rules again, for widgets | `android/.../Data.kt` |
-| Reminder alarms + notifications | `android/.../Reminders.kt` |
+| Reminder alarms and notifications | `android/.../Reminders.kt` |
 | The 3 home screen widgets | `android/.../Widgets.kt`, `res/layout/widget_*.xml` |
 
-No pub packages. Storage, alarms and widgets are plain Kotlin.
+The streak rules live twice: in Dart for the app, and in Kotlin so widgets and reminders work while the app is closed. `test/streak_test.dart` covers the Dart side.
 
-## Momo pictures for Android
+## App icon
 
-The launcher icon and widget faces are PNGs rendered from `lib/ui/panda.dart`.
-After changing Momo, render them again:
+The launcher icon is rendered from `lib/ui/mark.dart`. After changing it, render it again:
 
 ```bash
 flutter test tool/render_assets_test.dart
 ```
-
-## Demo data
-
-```bash
-flutter run --dart-define=DEMO=true
-```
-
-Skips onboarding and fills 4 months of fake history.
