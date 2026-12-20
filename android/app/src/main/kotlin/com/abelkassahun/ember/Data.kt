@@ -3,7 +3,9 @@ package com.abelkassahun.ember
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Duration
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 /**
@@ -207,6 +209,36 @@ data class Habit(
     }
 }
 
+/** A habit to quit. Same rules as Dart Quit. */
+data class Quit(
+    val id: String,
+    val name: String,
+    val note: String,
+    val emoji: String,
+    val color: Int,
+    val private: Boolean,
+    val since: LocalDateTime,
+    val slips: List<LocalDateTime>,
+) {
+    val shownName get() = if (private) "Private" else name.ifEmpty { "Quitting" }
+    val lastAt get() = slips.lastOrNull() ?: since
+
+    fun elapsed(now: LocalDateTime = LocalDateTime.now()): Duration =
+        Duration.between(lastAt, now).let { if (it.isNegative) Duration.ZERO else it }
+
+    fun best(now: LocalDateTime = LocalDateTime.now()): Duration {
+        val points = listOf(since) + slips + now
+        var b = Duration.ZERO
+        for (i in 1 until points.size) {
+            val d = Duration.between(points[i - 1], points[i])
+            if (d > b) b = d
+        }
+        return b
+    }
+
+    fun slippedOn(d: LocalDate) = slips.any { it.toLocalDate() == d }
+}
+
 data class Task(
     val id: String,
     val title: String,
@@ -225,6 +257,7 @@ data class State(
     val onboarded: Boolean,
     val habits: List<Habit>,
     val tasks: List<Task>,
+    val quits: List<Quit> = emptyList(),
 ) {
     fun dueOn(d: LocalDate) = habits.filter { it.showsOn(d) }.sortedBy { it.reminder?.toSecondOfDay() ?: 99999 }
     fun tasksOn(d: LocalDate) = tasks.filter { it.date == d }.sortedBy { it.time?.toSecondOfDay() ?: 99999 }
@@ -276,6 +309,9 @@ data class State(
     }
 
     companion object {
+        private fun dateTime(s: String?): LocalDateTime? =
+            if (s.isNullOrEmpty()) null else runCatching { LocalDateTime.parse(s) }.getOrNull()
+
         private fun time(s: String?): LocalTime? =
             if (s.isNullOrEmpty() || s == "null") null else runCatching { LocalTime.parse(s) }.getOrNull()
 
@@ -326,7 +362,27 @@ data class State(
                     )
                 }
             }
+            val quits = mutableListOf<Quit>()
+            j.optJSONArray("quits")?.let { a ->
+                for (i in 0 until a.length()) {
+                    val q = a.getJSONObject(i)
+                    val since = dateTime(q.optString("since")) ?: continue
+                    val slips = q.optJSONArray("slips")?.let { r -> (0 until r.length()).mapNotNull { dateTime(r.optString(it)) } }
+                        ?: emptyList()
+                    quits += Quit(
+                        id = q.getString("id"),
+                        name = q.optString("name"),
+                        note = q.optString("note"),
+                        emoji = q.optString("emoji", "🚭"),
+                        color = q.optInt("color"),
+                        private = q.optBoolean("private"),
+                        since = since,
+                        slips = slips.sorted(),
+                    )
+                }
+            }
             return State(
+                quits = quits,
                 name = s.optString("name"),
                 planTime = time(s.optString("planTime")) ?: LocalTime.of(21, 30),
                 onboarded = s.optBoolean("onboarded"),

@@ -93,4 +93,31 @@ void main() {
       expect(h.isDue(now), false); // never a strict miss on one day
     });
   });
+
+  group('quit', () {
+    final start = DateTime(2026, 12, 1, 20);
+    final at = DateTime(2026, 12, 16, 22);
+
+    test('counts time since the start with no slips', () {
+      final q = Quit(id: 'q', name: 'x', since: start.toIso8601String());
+      expect(q.days(at), 15);
+      expect(q.elapsed(at).inHours, 15 * 24 + 2);
+    });
+
+    test('a slip restarts the clock, best keeps the longest run', () {
+      final q = Quit(id: 'q', name: 'x', since: start.toIso8601String(), slips: [
+        DateTime(2026, 12, 11, 20).toIso8601String(),
+      ]);
+      expect(q.days(at), 5);
+      expect(q.best(at).inDays, 10);
+      expect(q.slippedOn(DateTime(2026, 12, 11)), true);
+    });
+
+    test('private hides the name and note', () {
+      final q = Quit(id: 'q', name: 'Smoking', note: 'for my lungs', private: true);
+      expect(q.shownName, 'Private');
+      expect(q.shownNote, '');
+      expect(Quit.fromJson(q.toJson()).name, 'Smoking'); // still saved
+    });
+  });
 }

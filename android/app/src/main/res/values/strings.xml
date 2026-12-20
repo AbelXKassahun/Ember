@@ -4,7 +4,9 @@
     <string name="w_today">Today</string>
     <string name="w_today_desc">Tick off today\'s tasks and habits</string>
     <string name="w_pulse">Habit commits</string>
-    <string name="w_pulse_desc">Swipe through each habit\'s commit chart and streak</string>
+    <string name="w_pulse_desc">Each habit\'s commit chart and streak. Tap to flip.</string>
+    <string name="w_quit">Time since</string>
+    <string name="w_quit_desc">Days clean for each habit you\'re quitting. Tap to flip.</string>
     <string name="w_momo">Day score</string>
     <string name="w_momo_desc">Today\'s score ring and your day streak</string>
 </resources>

@@ -50,6 +50,7 @@ class MainActivity : FlutterActivity() {
             "pinWidget" -> {
                 val cls = when (call.arguments as String) {
                     "pulse" -> PulseWidget::class.java
+                    "quit" -> QuitWidget::class.java
                     "momo" -> MomoWidget::class.java
                     else -> TodayWidget::class.java
                 }

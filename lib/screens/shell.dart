@@ -12,6 +12,7 @@ import 'editors.dart';
 import 'habit_detail.dart';
 import 'plan.dart';
 import 'progress.dart';
+import 'quit.dart';
 import 'today.dart';
 
 /// Holds the two tabs, the floating nav and the + button.
@@ -52,6 +53,8 @@ class _ShellState extends State<Shell> {
         addTask(context);
       case 'addHabit':
         addHabit(context);
+      case 'addQuit':
+        addQuit(context);
       case 'plan':
         Navigator.of(context).push(sheetRoute(const PlanTomorrow()));
       case 'progress':
@@ -64,6 +67,13 @@ class _ShellState extends State<Shell> {
           final id = a.substring(6);
           if (Store.i.habits.any((h) => h.id == id)) {
             Navigator.of(context).push(fadeRoute(HabitDetail(id: id)));
+          }
+        }
+        // "quit:<id>" from the Time since widget.
+        if (a.startsWith('quit:')) {
+          final id = a.substring(5);
+          if (Store.i.quits.any((q) => q.id == id)) {
+            Navigator.of(context).push(fadeRoute(QuitDetail(id: id)));
           }
         }
     }
@@ -122,6 +132,10 @@ class _ShellState extends State<Shell> {
             onPlan: () {
               setState(() => fabOpen = false);
               Navigator.of(context).push(sheetRoute(const PlanTomorrow()));
+            },
+            onQuit: () {
+              setState(() => fabOpen = false);
+              addQuit(context);
             },
           ),
         ),
@@ -189,11 +203,17 @@ class _Nav extends StatelessWidget {
   }
 }
 
-/// Brown + that fans out into Habit / Task / Plan tomorrow.
+/// The + that fans out into Task / Habit / Quit / Plan tomorrow.
 class _Fab extends StatelessWidget {
   final bool open;
-  final VoidCallback onToggle, onHabit, onTask, onPlan;
-  const _Fab({required this.open, required this.onToggle, required this.onHabit, required this.onTask, required this.onPlan});
+  final VoidCallback onToggle, onHabit, onTask, onPlan, onQuit;
+  const _Fab(
+      {required this.open,
+      required this.onToggle,
+      required this.onHabit,
+      required this.onTask,
+      required this.onPlan,
+      required this.onQuit});
 
   Widget _item(int i, String text, IconData icon, VoidCallback onTap) {
     return AnimatedSlide(
@@ -233,7 +253,8 @@ class _Fab extends StatelessWidget {
       IgnorePointer(
         ignoring: !open,
         child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          _item(2, 'Plan tomorrow', Icons.nightlight_round, onPlan),
+          _item(3, 'Plan tomorrow', Icons.nightlight_round, onPlan),
+          _item(2, 'Quit a habit', Icons.hourglass_bottom_rounded, onQuit),
           _item(1, 'New habit', Icons.local_fire_department_rounded, onHabit),
           _item(0, 'New task', Icons.check_circle_outline_rounded, onTask),
         ]),

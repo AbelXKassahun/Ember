@@ -16,6 +16,7 @@ class Store extends ChangeNotifier {
   Settings settings = Settings();
   List<Habit> habits = [];
   List<Task> tasks = [];
+  List<Quit> quits = [];
   bool loaded = false;
   Timer? _saveTimer;
 
@@ -40,6 +41,7 @@ class Store extends ChangeNotifier {
       settings = Settings.fromJson(j['settings'] ?? {});
       habits = (j['habits'] as List? ?? []).map((e) => Habit.fromJson(e)).toList();
       tasks = (j['tasks'] as List? ?? []).map((e) => Task.fromJson(e)).toList();
+      quits = (j['quits'] as List? ?? []).map((e) => Quit.fromJson(e)).toList();
     } catch (e) {
       debugPrint('Bad saved state: $e');
     }
@@ -50,6 +52,7 @@ class Store extends ChangeNotifier {
         'settings': settings.toJson(),
         'habits': habits.map((h) => h.toJson()).toList(),
         'tasks': tasks.map((t) => t.toJson()).toList(),
+        'quits': quits.map((q) => q.toJson()).toList(),
       });
 
   void _commit() {
@@ -139,6 +142,35 @@ class Store extends ChangeNotifier {
   /// Habits for one day's list: due ones, plus weekly ones the week still needs.
   List<Habit> dueOn(DateTime day) => habits.where((h) => h.showsOn(day)).toList()
     ..sort((a, b) => (Hm.tryParse(a.reminder)?.minutes ?? 9999).compareTo(Hm.tryParse(b.reminder)?.minutes ?? 9999));
+
+  // ---------- quits ----------
+
+  void saveQuit(Quit q) {
+    final i = quits.indexWhere((x) => x.id == q.id);
+    if (i == -1) {
+      quits.add(q);
+    } else {
+      quits[i] = q;
+    }
+    _commit();
+  }
+
+  void deleteQuit(String id) {
+    quits.removeWhere((q) => q.id == id);
+    _commit();
+  }
+
+  /// Logs a slip and restarts the clock.
+  void slip(Quit q, [DateTime? at]) {
+    q.slips = [...q.slips, (at ?? DateTime.now()).toIso8601String()]..sort();
+    _commit();
+  }
+
+  void undoSlip(Quit q) {
+    if (q.slips.isEmpty) return;
+    q.slips = q.slips.sublist(0, q.slips.length - 1);
+    _commit();
+  }
 
   // ---------- tasks ----------
 
@@ -265,6 +297,14 @@ class Store extends ChangeNotifier {
       mk('Read 10 pages', '📚', 3, {1, 2, 3, 4, 5}, ['21:00'], .5),
     ];
     habits[0].setCount(t0, 2);
+    final now = DateTime.now();
+    quits = [
+      Quit(id: 'q1', name: 'Smoking', emoji: '🚭', since: now.subtract(const Duration(days: 80)).toIso8601String(), slips: [
+        now.subtract(const Duration(days: 61, hours: 3)).toIso8601String(),
+        now.subtract(const Duration(days: 23, hours: 5)).toIso8601String(),
+      ]),
+      Quit(id: 'q2', name: 'Late-night scrolling', private: true, since: now.subtract(const Duration(days: 9, hours: 14)).toIso8601String()),
+    ];
     tasks = [
       Task(id: 'a', title: 'Ship the landing page', note: 'Hero + pricing', emoji: '🚀', date: keyOf(t0), time: '10:00', done: true),
       Task(id: 'b', title: 'Call mom', emoji: '📞', color: 2, date: keyOf(t0), time: '13:30'),

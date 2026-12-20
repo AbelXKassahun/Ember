@@ -12,6 +12,7 @@ import '../ui/rows.dart';
 import 'editors.dart';
 import 'habit_detail.dart';
 import 'plan.dart';
+import 'quit.dart';
 import 'settings.dart';
 import 'shell.dart';
 
@@ -130,6 +131,11 @@ class _TodayState extends State<Today> {
                       onCheck: _toggleHabit,
                       onTap: (h) => Navigator.of(context).push(fadeRoute(HabitDetail(id: h.id))),
                     ),
+                  if (s.quits.isNotEmpty) ...[
+                    SectionTitle('Quitting', trailing: '${s.quits.length}'),
+                    for (final q in s.quits)
+                      Padding(padding: const EdgeInsets.only(bottom: 10), child: QuitCard(key: ValueKey(q.id), quit: q)),
+                  ],
                   SectionTitle(
                     'Tasks',
                     trailing: tasks.isEmpty ? null : '${tasks.where((t) => t.done).length}/${tasks.length}',

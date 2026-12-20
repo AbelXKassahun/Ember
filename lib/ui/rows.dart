@@ -357,10 +357,11 @@ class _Arc extends CustomPainter {
   bool shouldRepaint(covariant _Arc o) => o.v != v;
 }
 
-/// Git-style commit chart for one habit: weeks as columns, Mon..Sun as rows.
-/// Fits as many weeks as the width allows, ending with this week.
-/// Done = [on]. Partly done (1 of 3) = [on], faded. Due but missed = [off].
-/// Not due = a small dot. Weekly habits have no "not due" days.
+/// What one day looks like in a [DayGrid].
+enum Mark { dot, off, on, bad }
+
+/// One habit's commits: done = on (faded when only partly done), missed = off,
+/// not due = a dot. Weekly habits have no "not due" days.
 class CommitGrid extends StatelessWidget {
   final Habit habit;
   final DateTime? day;
@@ -376,6 +377,65 @@ class CommitGrid extends StatelessWidget {
     this.gap = 3,
     this.on = C.orange,
     this.off = C.track,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => DayGrid(
+        selected: day,
+        cell: cell,
+        gap: gap,
+        on: on,
+        off: off,
+        onTap: onTap,
+        mark: (d) {
+          final n = habit.count(d);
+          if (n > 0) return (Mark.on, habit.isDone(d) ? 1.0 : .25 + .45 * n / habit.perDay);
+          if (d.isBefore(habit.start) || (!habit.weekly && !habit.isDue(d))) return (Mark.dot, 1.0);
+          return (Mark.off, 1.0);
+        },
+      );
+}
+
+/// A quit's days: clean = on, slipped = a dark gap with a red ring, before it started = a dot.
+class QuitGrid extends StatelessWidget {
+  final Quit quit;
+  final double cell, gap;
+  final Color on;
+  const QuitGrid({super.key, required this.quit, this.cell = 9, this.gap = 3, this.on = C.orange});
+
+  @override
+  Widget build(BuildContext context) => DayGrid(
+        selected: today(),
+        cell: cell,
+        gap: gap,
+        on: on,
+        mark: (d) {
+          if (d.isBefore(quit.startDay)) return (Mark.dot, 1.0);
+          if (quit.slippedOn(d)) return (Mark.bad, 1.0);
+          return (Mark.on, 1.0);
+        },
+      );
+}
+
+/// Git-style chart: weeks as columns, Mon..Sun as rows, ending with this week.
+/// Fits as many weeks as the width allows. [mark] says how each day looks.
+class DayGrid extends StatelessWidget {
+  final (Mark, double) Function(DateTime day) mark;
+  final DateTime? selected;
+  final double cell, gap;
+  final Color on, off, bad;
+  final ValueChanged<DateTime>? onTap;
+
+  const DayGrid({
+    super.key,
+    required this.mark,
+    this.selected,
+    this.cell = 9,
+    this.gap = 3,
+    this.on = C.orange,
+    this.off = C.track,
+    this.bad = C.rust,
     this.onTap,
   });
 
@@ -399,47 +459,23 @@ class CommitGrid extends StatelessWidget {
             duration: const Duration(milliseconds: 700),
             builder: (_, t, _) => CustomPaint(
               size: size,
-              painter: _CommitPainter(
-                habit: habit,
-                weeks: weeks,
-                firstMonday: firstMonday,
-                now: now,
-                selected: day,
-                cell: cell,
-                gap: gap,
-                on: on,
-                off: off,
-                t: t,
-              ),
+              painter: _GridPainter(this, weeks, firstMonday, now, t),
             ),
           ),
         );
       });
 }
 
-class _CommitPainter extends CustomPainter {
-  final Habit habit;
+class _GridPainter extends CustomPainter {
+  final DayGrid g;
   final int weeks;
   final DateTime firstMonday, now;
-  final DateTime? selected;
-  final double cell, gap, t;
-  final Color on, off;
-
-  _CommitPainter({
-    required this.habit,
-    required this.weeks,
-    required this.firstMonday,
-    required this.now,
-    required this.selected,
-    required this.cell,
-    required this.gap,
-    required this.on,
-    required this.off,
-    required this.t,
-  });
+  final double t;
+  _GridPainter(this.g, this.weeks, this.firstMonday, this.now, this.t);
 
   @override
   void paint(Canvas canvas, Size size) {
+    final cell = g.cell, gap = g.gap;
     final r = Radius.circular(cell * .28);
     final fill = Paint();
     for (var w = 0; w < weeks; w++) {
@@ -450,25 +486,31 @@ class _CommitPainter extends CustomPainter {
         final dayAt = addDays(firstMonday, w * 7 + d);
         if (dayAt.isAfter(now)) continue;
         final rect = Rect.fromLTWH(w * (cell + gap), d * (cell + gap), cell, cell);
-        final n = habit.count(dayAt);
-        if (n > 0) {
-          final part = habit.isDone(dayAt) ? 1.0 : .25 + .45 * n / habit.perDay;
-          fill.color = on.withValues(alpha: on.a * a * part);
-          canvas.drawRRect(RRect.fromRectAndRadius(rect, r), fill);
-        } else if (dayAt.isBefore(habit.start) || (!habit.weekly && !habit.isDue(dayAt))) {
-          fill.color = off.withValues(alpha: off.a * a);
+        final (m, strength) = g.mark(dayAt);
+        final color = m == Mark.on ? g.on : g.off;
+        fill.color = color.withValues(alpha: color.a * a * strength);
+        if (m == Mark.dot) {
           canvas.drawCircle(rect.center, cell * .16, fill);
         } else {
-          fill.color = off.withValues(alpha: off.a * a);
           canvas.drawRRect(RRect.fromRectAndRadius(rect, r), fill);
         }
-        if (selected != null && sameDay(dayAt, selected!)) {
+        // A slip: a dark gap with a red ring, so it stands out from orange.
+        if (m == Mark.bad) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(rect.deflate(.8), r),
+            Paint()
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.6
+              ..color = g.bad.withValues(alpha: a),
+          );
+        }
+        if (g.selected != null && sameDay(dayAt, g.selected!)) {
           canvas.drawRRect(
             RRect.fromRectAndRadius(rect.inflate(1.2), Radius.circular(cell * .34)),
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.2
-              ..color = on.withValues(alpha: .7 * a),
+              ..color = g.on.withValues(alpha: .7 * a),
           );
         }
       }
@@ -476,6 +518,5 @@ class _CommitPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _CommitPainter o) =>
-      true; // habit data changes in place, so always repaint (cheap).
+  bool shouldRepaint(covariant _GridPainter o) => true; // data changes in place, so always repaint (cheap).
 }

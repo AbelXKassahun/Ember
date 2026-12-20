@@ -35,6 +35,7 @@ object Widgets {
     fun updateAll(ctx: Context) {
         TodayWidget.update(ctx)
         PulseWidget.update(ctx)
+        QuitWidget.update(ctx)
         MomoWidget.update(ctx)
     }
 
@@ -44,6 +45,15 @@ object Widgets {
             .putExtra(MainActivity.EXTRA_ACTION, action)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return PendingIntent.getActivity(ctx, code, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    /** Which page each tap-to-flip widget shows. Kept apart from the app's own data. */
+    fun pages(ctx: Context) = ctx.getSharedPreferences("ember_widget_pages", Context.MODE_PRIVATE)
+
+    /** A tap that tells [cls] to show its next page. */
+    fun flipIntent(ctx: Context, cls: Class<*>, action: String, id: Int): PendingIntent {
+        val i = Intent(ctx, cls).setAction(action).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+        return PendingIntent.getBroadcast(ctx, 200 + id, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
     fun ids(ctx: Context, cls: Class<*>): IntArray =
@@ -122,11 +132,15 @@ object Draw {
         return w
     }
 
+    /** One day in a [grid]: a filled square in [color], or a small dot. [ring] draws an outline on top. */
+    class Cell(val color: Int, val dot: Boolean = false, val ring: Int? = null)
+
     /**
-     * Git-style commit chart for one habit inside the box (x, y, w, h).
-     * Weeks are columns, Mon..Sun rows, newest week on the right.
+     * Git-style day chart inside the box (x, y, w, h). Weeks are columns,
+     * Mon..Sun rows, newest week on the right. [cellOf] says how each day looks.
+     * [outline] rings today, when set.
      */
-    fun commits(c: Canvas, h: Habit, x: Float, y: Float, w: Float, hgt: Float, on: Int, off: Int, maxCell: Float = 14f) {
+    fun grid(c: Canvas, x: Float, y: Float, w: Float, hgt: Float, maxCell: Float, outline: Int?, cellOf: (LocalDate) -> Cell) {
         val cell = min((hgt / (7f + 6f * 0.28f)), maxCell)
         val gap = cell * 0.28f
         val weeks = floor((w + gap) / (cell + gap)).toInt().coerceAtLeast(1)
@@ -143,21 +157,37 @@ object Draw {
             val cx = left + wk * (cell + gap)
             val cy = top + d * (cell + gap)
             val rect = RectF(cx, cy, cx + cell, cy + cell)
+            val k = cellOf(day)
+            p.color = k.color
+            if (k.dot) c.drawCircle(rect.centerX(), rect.centerY(), cell * 0.16f, p) else c.drawRoundRect(rect, r, r, p)
+            if (k.ring != null) {
+                val sw = maxOf(1.4f, cell * 0.12f)
+                p.style = Paint.Style.STROKE; p.strokeWidth = sw; p.color = k.ring
+                val rr = RectF(rect).apply { inset(sw / 2, sw / 2) }
+                c.drawRoundRect(rr, r, r, p)
+                p.style = Paint.Style.FILL
+            }
+            if (day == today && outline != null) {
+                p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = outline
+                rect.inset(0.6f, 0.6f)
+                c.drawRoundRect(rect, r, r, p)
+                p.style = Paint.Style.FILL
+            }
+        }
+    }
+
+    /** A habit's commits: done = [on] (faded when only partly done), missed = [off], not due = a dot. */
+    fun commits(c: Canvas, h: Habit, x: Float, y: Float, w: Float, hgt: Float, on: Int, off: Int, maxCell: Float = 14f) {
+        val today = LocalDate.now()
+        grid(c, x, y, w, hgt, maxCell, if (h.isDone(today)) null else on) { day ->
             val n = h.count(day)
             when {
                 n > 0 -> {
                     val part = if (h.isDone(day)) 1f else 0.25f + 0.45f * n / h.perDay
-                    p.color = (((on ushr 24) * part).toInt() shl 24) or (on and 0xFFFFFF)
-                    c.drawRoundRect(rect, r, r, p)
+                    Cell((((on ushr 24) * part).toInt() shl 24) or (on and 0xFFFFFF))
                 }
-                day.isBefore(h.created) || (!h.weekly && !h.isDue(day)) -> { p.color = off; c.drawCircle(rect.centerX(), rect.centerY(), cell * 0.16f, p) }
-                else -> { p.color = off; c.drawRoundRect(rect, r, r, p) }
-            }
-            if (day == today && !h.isDone(day)) {
-                p.style = Paint.Style.STROKE; p.strokeWidth = 1.2f; p.color = on
-                rect.inset(0.6f, 0.6f)
-                c.drawRoundRect(rect, r, r, p)
-                p.style = Paint.Style.FILL
+                day.isBefore(h.created) || (!h.weekly && !h.isDue(day)) -> Cell(off, dot = true)
+                else -> Cell(off)
             }
         }
     }
@@ -249,8 +279,7 @@ class PulseWidget : AppWidgetProvider() {
     companion object {
         const val ACTION_FLIP = "com.abelkassahun.ember.FLIP"
 
-        /** Which habit each widget shows, kept apart from the app's own data. */
-        private fun pages(ctx: Context) = ctx.getSharedPreferences("ember_widget_pages", Context.MODE_PRIVATE)
+        private fun pages(ctx: Context) = Widgets.pages(ctx)
 
         fun update(ctx: Context) {
             val ids = Widgets.ids(ctx, PulseWidget::class.java)
@@ -315,6 +344,97 @@ class PulseWidget : AppWidgetProvider() {
             val top = 58f
             val gh = h - 2 * m - top
             if (gh > 20f) Draw.commits(c, habit, 0f, top, iw, gh, Palette.strong(habit.color), Palette.TRACK, maxCell = 40f)
+            return pad.bmp
+        }
+    }
+}
+
+// ======================= Time since: one quit per page, tap to flip =======================
+
+class QuitWidget : AppWidgetProvider() {
+    override fun onUpdate(ctx: Context, mgr: AppWidgetManager, ids: IntArray) = update(ctx)
+
+    override fun onAppWidgetOptionsChanged(ctx: Context, mgr: AppWidgetManager, id: Int, options: Bundle) = update(ctx)
+
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action == ACTION_FLIP) {
+            val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, 0)
+            val prefs = Widgets.pages(ctx)
+            prefs.edit().putInt("page_$id", prefs.getInt("page_$id", 0) + 1).apply()
+            update(ctx)
+            return
+        }
+        super.onReceive(ctx, intent)
+    }
+
+    override fun onDeleted(ctx: Context, ids: IntArray) {
+        val e = Widgets.pages(ctx).edit()
+        for (id in ids) e.remove("page_$id")
+        e.apply()
+    }
+
+    companion object {
+        const val ACTION_FLIP = "com.abelkassahun.ember.FLIP_QUIT"
+
+        fun update(ctx: Context) {
+            val ids = Widgets.ids(ctx, QuitWidget::class.java)
+            if (ids.isEmpty()) return
+            val mgr = AppWidgetManager.getInstance(ctx)
+            val quits = Data.load(ctx).quits
+            for (id in ids) {
+                val (w, h) = Widgets.sizeDp(ctx, id, 350f, 180f)
+                val rv = RemoteViews(ctx.packageName, R.layout.widget_pulse)
+                if (quits.isEmpty()) {
+                    rv.setImageViewBitmap(R.id.page, Draw.note(ctx, w, h, "Quitting something? Tap to add it", Palette.BG))
+                    rv.setOnClickPendingIntent(R.id.root, Widgets.openApp(ctx, "addQuit", 24))
+                } else {
+                    val i = Math.floorMod(Widgets.pages(ctx).getInt("page_$id", 0), quits.size)
+                    rv.setImageViewBitmap(R.id.page, card(ctx, w, h, quits[i], i, quits.size))
+                    rv.setOnClickPendingIntent(R.id.root, Widgets.flipIntent(ctx, QuitWidget::class.java, ACTION_FLIP, id))
+                }
+                mgr.updateAppWidget(id, rv)
+            }
+        }
+
+        private fun span(d: java.time.Duration): String = when {
+            d.toDays() > 0 -> "${d.toDays()}d ${d.toHours() % 24}h"
+            d.toHours() > 0 -> "${d.toHours()}h ${d.toMinutes() % 60}m"
+            else -> "${d.toMinutes()}m"
+        }
+
+        /** One quit: name on the left, days clean big on the right, clean/slip chart below. */
+        fun card(ctx: Context, w: Float, h: Float, q: Quit, index: Int, count: Int): Bitmap {
+            val pad = Draw.Pad(ctx, w, h, Palette.BG)
+            val c = pad.c
+            val m = 14f
+            val iw = w - 2 * m
+            c.translate(m, m)
+            val e = q.elapsed()
+            val accent = Palette.strong(q.color)
+
+            val num = Draw.paint(Draw.regular(ctx), 40f, accent)
+            val numW = Draw.text(c, "${e.toDays()}", iw, 34f, num, right = true)
+            val label = if (e.toDays() == 1L) "DAY CLEAN" else "DAYS CLEAN"
+            val lp = Draw.paint(Draw.bold(ctx), 9f, accent, 0.1f)
+            Draw.text(c, label, iw, 47f, lp, right = true)
+            val rightW = maxOf(numW, lp.measureText(label)) + 12f
+
+            val caps = Draw.paint(Draw.bold(ctx), 9.5f, Palette.MUTED, 0.1f)
+            Draw.text(c, if (count > 1) "${index + 1} OF $count  ·  TAP FOR NEXT" else "QUITTING", 0f, 8f, caps)
+            Draw.text(c, q.shownName, 0f, 29f, Draw.paint(Draw.bold(ctx), 18f, Palette.INK), iw - rightW)
+            val facts = "${e.toHours() % 24}h ${e.toMinutes() % 60}m · best ${span(q.best())}"
+            Draw.text(c, facts, 0f, 46f, Draw.paint(Draw.medium(ctx), 11f, Palette.MUTED), iw - rightW)
+
+            val top = 58f
+            val gh = h - 2 * m - top
+            val startDay = q.since.toLocalDate()
+            if (gh > 20f) Draw.grid(c, 0f, top, iw, gh, 40f, accent) { d ->
+                when {
+                    d.isBefore(startDay) -> Draw.Cell(Palette.TRACK, dot = true)
+                    q.slippedOn(d) -> Draw.Cell(Palette.TRACK, ring = Palette.RUST)
+                    else -> Draw.Cell(accent)
+                }
+            }
             return pad.bmp
         }
     }

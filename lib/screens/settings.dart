@@ -57,6 +57,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const Label('Home screen widgets'),
             _WidgetTile('📋', 'Today', 'Tick tasks and habits right from home', 'today'),
             _WidgetTile('🔥', 'Habit commits', 'Each habit’s chart and streak. Tap to flip.', 'pulse'),
+            _WidgetTile('⏳', 'Time since', 'Days clean for each habit you’re quitting. Tap to flip.', 'quit'),
             _WidgetTile('🎯', 'Day score', 'Today’s ring and your day streak', 'momo'),
             const SizedBox(height: 20),
             PrimaryButton('Turn on reminders', color: C.brown, icon: Icons.notifications_active_rounded, onTap: () async {

@@ -360,3 +360,111 @@ class Settings {
 
   Map<String, dynamic> toJson() => {'name': name, 'planTime': planTime, 'onboarded': onboarded, 'mission': mission};
 }
+
+/// A habit to quit. Tracks the time since the last slip.
+class Quit {
+  String id;
+  String name;
+
+  /// Why it matters. Optional.
+  String note;
+  String emoji;
+  int color;
+
+  /// Hides the name, note and emoji everywhere except the editor.
+  bool private;
+
+  /// When the clean run started, as an ISO date-time.
+  String since;
+
+  /// Every slip, as ISO date-times, oldest first.
+  List<String> slips;
+
+  Quit({
+    required this.id,
+    this.name = '',
+    this.note = '',
+    this.emoji = '🚭',
+    this.color = 0,
+    this.private = false,
+    String? since,
+    List<String>? slips,
+  })  : since = since ?? DateTime.now().toIso8601String(),
+        slips = (slips ?? [])..sort();
+
+  factory Quit.fromJson(Map<String, dynamic> j) => Quit(
+        id: j['id'],
+        name: j['name'] ?? '',
+        note: j['note'] ?? '',
+        emoji: j['emoji'] ?? '🚭',
+        color: j['color'] ?? 0,
+        private: j['private'] ?? false,
+        since: j['since'],
+        slips: (j['slips'] as List? ?? []).map((e) => e as String).toList(),
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'note': note,
+        'emoji': emoji,
+        'color': color,
+        'private': private,
+        'since': since,
+        'slips': [...slips]..sort(),
+      };
+
+  Quit copy() => Quit.fromJson(toJson());
+
+  /// What screens and widgets show. "Private" hides the real name.
+  String get shownName => private ? 'Private' : (name.isEmpty ? 'Quitting' : name);
+  String get shownNote => private ? '' : note;
+  String get shownEmoji => private ? '🔒' : emoji;
+
+  DateTime get startAt => DateTime.parse(since);
+  DateTime get startDay => dayOnly(startAt);
+
+  /// When the clock last started: the last slip, or the start.
+  DateTime get lastAt => slips.isEmpty ? startAt : DateTime.parse(slips.last);
+
+  Duration elapsed([DateTime? now]) {
+    final d = (now ?? DateTime.now()).difference(lastAt);
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  /// Whole days clean right now.
+  int days([DateTime? now]) => elapsed(now).inDays;
+
+  /// Longest clean run so far, the current one included.
+  Duration best([DateTime? now]) {
+    final points = [startAt, ...slips.map(DateTime.parse), now ?? DateTime.now()];
+    var b = Duration.zero;
+    for (var i = 1; i < points.length; i++) {
+      final d = points[i].difference(points[i - 1]);
+      if (d > b) b = d;
+    }
+    return b;
+  }
+
+  bool slippedOn(DateTime d) => slips.any((s) => sameDay(DateTime.parse(s), d));
+
+  /// Share of days without a slip over the last [span] days (0..1).
+  double cleanRate({int span = 30, DateTime? now}) {
+    final end = dayOnly(now ?? DateTime.now());
+    var n = 0, clean = 0;
+    for (var i = 0; i < span; i++) {
+      final d = addDays(end, -i);
+      if (d.isBefore(startDay)) break;
+      n++;
+      if (!slippedOn(d)) clean++;
+    }
+    return n == 0 ? 0 : clean / n;
+  }
+}
+
+/// "3d 4h", "5h 20m", "12m"
+String shortSpan(Duration d) {
+  if (d.inDays > 0) return '${d.inDays}d ${d.inHours % 24}h';
+  if (d.inHours > 0) return '${d.inHours}h ${d.inMinutes % 60}m';
+  return '${d.inMinutes}m';
+}
