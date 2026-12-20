@@ -223,9 +223,11 @@ class TodayWidget : AppWidgetProvider() {
             val mgr = AppWidgetManager.getInstance(ctx)
             val s = Data.load(ctx)
             val today = LocalDate.now()
-            // Count only what the list shows: tasks, plus habits when that's turned on.
-            val (done, total) = if (s.habitsInList) s.score(today)
-            else s.tasksOn(today).let { t -> t.count { it.done } to t.size }
+            // Count only what the list shows: tasks, plus habits marked "show in the Today widget".
+            val shown = s.dueOn(today).filter { it.inList }
+            val tasks = s.tasksOn(today)
+            val done = tasks.count { it.done } + shown.count { it.isDone(today) }
+            val total = tasks.size + shown.size
             for (id in ids) {
                 val (w, h) = Widgets.sizeDp(ctx, id, 350f, 300f)
                 val rv = RemoteViews(ctx.packageName, R.layout.widget_today)
@@ -469,7 +471,7 @@ class RowFactory(private val ctx: Context, private val kind: String, private val
     override fun onDataSetChanged() {
         val s = Data.load(ctx)
         val today = LocalDate.now()
-        val hs = if (!s.habitsInList) emptyList() else s.dueOn(today).map { h ->
+        val hs = s.dueOn(today).filter { it.inList }.map { h ->
             val streak = h.currentStreak()
             val slip = h.slipping()
             val bits = buildList {

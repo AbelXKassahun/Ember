@@ -231,6 +231,9 @@ class _HabitEditorState extends State<HabitEditor> {
           const SizedBox(height: 8),
           Text('Tip: add ${h.perDay - h.reminders.length} more to get a nudge for each one.', style: T.tiny),
         ],
+        const SizedBox(height: 22),
+        Label('Show in the Today widget', trailing: Toggle(value: h.inList, onChanged: (v) => setState(() => h.inList = v))),
+        Text('Lists it next to your tasks on the home screen, so you can tick it there.', style: T.tiny),
       ],
     );
   }

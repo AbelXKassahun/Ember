@@ -20,6 +20,9 @@ class Habit {
   /// Reminder times, "HH:mm", sorted. Empty for no reminders.
   List<String> reminders;
 
+  /// Also list it in the Today widget, next to tasks. Off by default.
+  bool inList;
+
   /// Day key the habit started.
   String created;
 
@@ -38,6 +41,7 @@ class Habit {
     this.perWeek,
     this.perDay = 1,
     List<String>? reminders,
+    this.inList = false,
     String? created,
     Set<String>? done,
     Map<String, int>? partial,
@@ -59,6 +63,7 @@ class Habit {
         reminders: j['reminders'] != null
             ? (j['reminders'] as List).map((e) => e as String).toList()
             : [if (j['reminder'] != null) j['reminder'] as String],
+        inList: j['inList'] ?? false,
         created: j['created'],
         done: (j['done'] as List).map((e) => e as String).toSet(),
         partial: (j['partial'] as Map?)?.map((k, v) => MapEntry(k as String, v as int)),
@@ -73,6 +78,7 @@ class Habit {
         'perWeek': perWeek,
         'perDay': perDay,
         'reminders': [...reminders]..sort(),
+        'inList': inList,
         'created': created,
         'done': done.toList()..sort(),
         'partial': partial,
@@ -349,22 +355,16 @@ class Settings {
   /// One line on the big orange card, like "to become happier".
   String mission;
 
-  /// List habits in the Today widget next to tasks. Off by default.
-  bool habitsInList;
-
-  Settings(
-      {this.name = '', this.planTime = '21:30', this.onboarded = false, this.mission = '', this.habitsInList = false});
+  Settings({this.name = '', this.planTime = '21:30', this.onboarded = false, this.mission = ''});
 
   factory Settings.fromJson(Map<String, dynamic> j) => Settings(
         name: j['name'] ?? '',
         planTime: j['planTime'] ?? '21:30',
         onboarded: j['onboarded'] ?? false,
         mission: j['mission'] ?? '',
-        habitsInList: j['habitsInList'] ?? false,
       );
 
-  Map<String, dynamic> toJson() =>
-      {'name': name, 'planTime': planTime, 'onboarded': onboarded, 'mission': mission, 'habitsInList': habitsInList};
+  Map<String, dynamic> toJson() => {'name': name, 'planTime': planTime, 'onboarded': onboarded, 'mission': mission};
 }
 
 /// A habit to quit. Tracks the time since the last slip.

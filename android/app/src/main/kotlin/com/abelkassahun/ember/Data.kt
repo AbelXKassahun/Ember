@@ -87,6 +87,8 @@ data class Habit(
     val perDay: Int,
     /** Reminder times, sorted. */
     val reminders: List<LocalTime>,
+    /** Also list it in the Today widget, next to tasks. */
+    val inList: Boolean,
     val created: LocalDate,
     val done: Set<String>,
     /** Days with some ticks but not all yet. */
@@ -255,8 +257,6 @@ data class State(
     val name: String,
     val planTime: LocalTime,
     val onboarded: Boolean,
-    /** List habits in the Today widget next to tasks. */
-    val habitsInList: Boolean,
     val habits: List<Habit>,
     val tasks: List<Task>,
     val quits: List<Quit> = emptyList(),
@@ -318,7 +318,7 @@ data class State(
             if (s.isNullOrEmpty() || s == "null") null else runCatching { LocalTime.parse(s) }.getOrNull()
 
         fun parse(raw: String?): State {
-            if (raw.isNullOrEmpty()) return State("", LocalTime.of(21, 30), false, false, emptyList(), emptyList())
+            if (raw.isNullOrEmpty()) return State("", LocalTime.of(21, 30), false, emptyList(), emptyList())
             val j = JSONObject(raw)
             val s = j.optJSONObject("settings") ?: JSONObject()
             val habits = mutableListOf<Habit>()
@@ -341,6 +341,7 @@ data class State(
                         perWeek = if (h.isNull("perWeek") || !h.has("perWeek")) null else h.optInt("perWeek"),
                         perDay = h.optInt("perDay", 1).coerceAtLeast(1),
                         reminders = rems.sorted(),
+                        inList = h.optBoolean("inList", false),
                         created = runCatching { LocalDate.parse(h.optString("created")) }.getOrDefault(LocalDate.now()),
                         done = done,
                         partial = partial,
@@ -388,7 +389,6 @@ data class State(
                 name = s.optString("name"),
                 planTime = time(s.optString("planTime")) ?: LocalTime.of(21, 30),
                 onboarded = s.optBoolean("onboarded"),
-                habitsInList = s.optBoolean("habitsInList", false),
                 habits = habits,
                 tasks = tasks,
             )
