@@ -3,9 +3,6 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-/// True for the desktop app. The phone app and tests get false.
-bool get isDesktop => !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
-
 /// Keeps the saved state in one JSON file: ~/.local/share/ember/ember.json.
 /// Same format as the phone app.
 class Disk {

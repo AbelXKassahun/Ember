@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../core/dates.dart';
 import '../core/theme.dart';
 import '../data/bridge.dart';
-import '../data/disk.dart';
 import '../data/store.dart';
 import '../ui/kit.dart';
 
@@ -55,7 +54,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
             // Widgets and the permission button are phone things.
-            if (!isDesktop) ...[
+            if (Bridge.onPhone) ...[
               const SizedBox(height: 20),
               const Label('Home screen widgets'),
               _WidgetTile('📋', 'Today', 'Tick off today’s tasks right from home', 'today'),

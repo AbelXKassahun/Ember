@@ -3,17 +3,18 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/dates.dart';
-import '../core/theme.dart';
-import '../data/models.dart';
-import '../data/store.dart';
-import '../screens/progress.dart';
-import '../screens/quit.dart';
-import '../screens/settings.dart';
-import '../screens/shell.dart' show addHabit;
-import '../screens/today.dart';
-import '../ui/kit.dart';
-import '../ui/mark.dart';
+import 'package:ember/core/dates.dart';
+import 'package:ember/core/theme.dart';
+import 'package:ember/data/models.dart';
+import 'package:ember/data/store.dart';
+import 'package:ember/screens/progress.dart';
+import 'package:ember/screens/quit.dart';
+import 'package:ember/screens/settings.dart';
+import 'package:ember/screens/shell.dart' show addHabit;
+import 'package:ember/screens/today.dart';
+import 'package:ember/ui/kit.dart';
+import 'package:ember/ui/mark.dart';
+import 'demo.dart';
 import 'reminders.dart';
 import 'task_dialog.dart';
 import 'week.dart';
@@ -34,8 +35,19 @@ class _DesktopShellState extends State<DesktopShell> {
   @override
   void initState() {
     super.initState();
-    if (!Store.i.loaded) Store.i.load();
+    if (!Store.i.loaded) _load();
     Reminders.start();
+  }
+
+  Future<void> _load() async {
+    await Store.i.load();
+    // The demo starts fresh each time, in its own file (see disk.dart).
+    if (const bool.fromEnvironment('DEMO') && mounted) {
+      setState(() {
+        Store.i.seedDemo();
+        seedWeek(Store.i, today());
+      });
+    }
   }
 
   @override

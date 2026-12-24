@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:ember/core/dates.dart';
-import 'package:ember/data/disk.dart';
+import 'package:ember_desktop/disk.dart';
 import 'package:ember/data/models.dart';
 import 'package:ember/data/store.dart';
-import 'package:ember/desktop/day_layout.dart';
-import 'package:ember/desktop/reminders.dart';
+import 'package:ember_desktop/day_layout.dart';
+import 'package:ember_desktop/reminders.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Task task(String id, {String? date, String? time, int mins = 60, List<SubTask>? subs, bool done = false}) =>

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../core/dates.dart';
-import '../core/theme.dart';
-import '../data/models.dart';
-import '../data/quick_add.dart';
-import '../data/store.dart';
-import '../screens/editors.dart';
-import '../ui/emoji_picker.dart';
-import '../ui/kit.dart';
+import 'package:ember/core/dates.dart';
+import 'package:ember/core/theme.dart';
+import 'package:ember/data/models.dart';
+import 'quick_add.dart';
+import 'package:ember/data/store.dart';
+import 'package:ember/screens/editors.dart';
+import 'package:ember/ui/emoji_picker.dart';
+import 'package:ember/ui/kit.dart';
 
 /// Opens a task. However you close it, changes are kept. A new task with no title is dropped.
 Future<void> openTask(BuildContext context, Task task) async {

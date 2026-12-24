@@ -8,6 +8,11 @@ Habits, daily tasks and quit trackers for Android, with git-style commit charts 
 
 Built with Flutter. The home screen widgets, reminders and storage are plain Kotlin. No pub packages.
 
+| Folder | What it is |
+| --- | --- |
+| `mobile/` | The phone app (Android). Also holds the data, theme and screens both apps use. |
+| `desktop/` | The desktop app (Linux): the week planner. Uses `../mobile` for the shared parts. |
+
 ## Screens
 
 | Today | Habit | Quit tracker | Progress |
@@ -54,7 +59,7 @@ The widgets draw their own text and charts as images, so they use the app's font
 
 ## Desktop (Linux)
 
-A week planner on top of the same data and look.
+A week planner with the same data format and look.
 
 - Plan the whole week: drag tasks to a day and time, pull the bottom edge to change the length.
 - Steps inside tasks. Tick the last step and the task is done.
@@ -66,12 +71,14 @@ A week planner on top of the same data and look.
 Keys: `Ctrl+N` add, `Ctrl+F` search, `Alt+←/→` change week, `Ctrl+1/2` switch page.
 
 ```bash
-flutter run -d linux
+cd desktop && flutter run -d linux
 ```
 
 Data is one file: `~/.local/share/ember/ember.json`. It does not sync with the phone yet. With `--dart-define=DEMO=true` it uses its own demo file.
 
-## Run it
+## Run the phone app
+
+From the `mobile/` folder:
 
 ```bash
 flutter run
@@ -89,7 +96,7 @@ Install the release build on a plugged-in phone:
 flutter build apk --release --split-per-abi && adb install build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 ```
 
-Run the tests:
+Run the tests (in either folder):
 
 ```bash
 flutter test
@@ -99,29 +106,29 @@ flutter test
 
 | What | File |
 | --- | --- |
-| Colors, fonts, motion timings | `lib/core/theme.dart` |
-| Habit, task and quit data, streak rules | `lib/data/models.dart` |
-| App state, save, progress math | `lib/data/store.dart` |
-| Flutter ↔ Kotlin calls | `lib/data/bridge.dart` ↔ `android/.../MainActivity.kt` |
-| Commit charts, quit chart, habit tiles | `lib/ui/rows.dart` |
-| Heatmap, pill bars, ring, flame, confetti | `lib/ui/charts.dart` |
-| Buttons, steppers, week strip, AM/PM time wheel | `lib/ui/kit.dart` |
-| Emoji picker | `lib/ui/emoji_picker.dart` |
-| App mark (icon and splash) | `lib/ui/mark.dart` |
-| Screens | `lib/screens/` |
-| Desktop app | `lib/desktop/` |
-| Desktop save file | `lib/data/disk.dart` |
-| Reading "gym fri 6pm" | `lib/data/quick_add.dart` |
-| Streak rules again, for widgets | `android/.../Data.kt` |
-| Reminder alarms and notifications | `android/.../Reminders.kt` |
-| The 3 home screen widgets | `android/.../Widgets.kt`, `res/layout/widget_*.xml` |
+| Colors, fonts, motion timings | `mobile/lib/core/theme.dart` |
+| Habit, task and quit data, streak rules | `mobile/lib/data/models.dart` |
+| App state, save, progress math | `mobile/lib/data/store.dart` |
+| Flutter ↔ Kotlin calls | `mobile/lib/data/bridge.dart` ↔ `mobile/android/.../MainActivity.kt` |
+| Commit charts, quit chart, habit tiles | `mobile/lib/ui/rows.dart` |
+| Heatmap, pill bars, ring, flame, confetti | `mobile/lib/ui/charts.dart` |
+| Buttons, steppers, week strip, AM/PM time wheel | `mobile/lib/ui/kit.dart` |
+| Emoji picker | `mobile/lib/ui/emoji_picker.dart` |
+| App mark (icon and splash) | `mobile/lib/ui/mark.dart` |
+| Screens | `mobile/lib/screens/` |
+| Desktop app | `desktop/lib/` |
+| Desktop save file | `desktop/lib/disk.dart` |
+| Reading "gym fri 6pm" | `desktop/lib/quick_add.dart` |
+| Streak rules again, for widgets | `mobile/android/.../Data.kt` |
+| Reminder alarms and notifications | `mobile/android/.../Reminders.kt` |
+| The 3 home screen widgets | `mobile/android/.../Widgets.kt`, `res/layout/widget_*.xml` |
 
-The streak rules live twice: in Dart for the app, and in Kotlin so widgets and reminders work while the app is closed. `test/streak_test.dart` covers the Dart side.
+The streak rules live twice: in Dart for the app, and in Kotlin so widgets and reminders work while the app is closed. `mobile/test/streak_test.dart` covers the Dart side.
 
 ## App icon
 
-The launcher icon is rendered from `lib/ui/mark.dart`. After changing it, render it again:
+The launcher icon is rendered from `mobile/lib/ui/mark.dart`. After changing it, render it again:
 
 ```bash
-flutter test tool/render_assets_test.dart
+cd mobile && flutter test tool/render_assets_test.dart
 ```

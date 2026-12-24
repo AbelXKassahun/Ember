@@ -1,5 +1,5 @@
 import 'package:ember/core/dates.dart';
-import 'package:ember/data/quick_add.dart';
+import 'package:ember_desktop/quick_add.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

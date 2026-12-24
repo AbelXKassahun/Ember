@@ -1,0 +1,23 @@
+name: ember_desktop
+description: "Ember for Linux: a week planner on top of the phone app's data, habits and look."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.13.7
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # The phone app next door. Not a download.
+  ember:
+    path: ../mobile
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

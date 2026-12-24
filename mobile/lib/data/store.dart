@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart';
 
 import '../core/dates.dart';
 import 'bridge.dart';
-import 'disk.dart';
 import 'models.dart';
 
 /// All app data lives here. Screens listen to it and redraw on change.
@@ -24,8 +23,7 @@ class Store extends ChangeNotifier {
   Future<void> load() async {
     final raw = await Bridge.load();
     _read(raw);
-    // The desktop demo starts fresh each time, in its own file (see disk.dart).
-    if (const bool.fromEnvironment('DEMO') && (isDesktop || !settings.onboarded)) seedDemo();
+    if (!settings.onboarded && const bool.fromEnvironment('DEMO')) seedDemo();
     loaded = true;
     notifyListeners();
   }
@@ -375,39 +373,6 @@ class Store extends ChangeNotifier {
       Task(id: 'a', title: 'Ship the landing page', note: 'Hero + pricing', emoji: '🚀', date: keyOf(t0), time: '10:00', done: true),
       Task(id: 'b', title: 'Call mom', emoji: '📞', color: 2, date: keyOf(t0), time: '13:30'),
       Task(id: 'c', title: 'Gym, legs', emoji: '🏋️', color: 1, date: keyOf(t0), time: '18:30'),
-    ];
-    if (isDesktop) _seedWeek(t0);
-  }
-
-  /// A planned week for the desktop demo.
-  void _seedWeek(DateTime t0) {
-    final mon = weekStart(t0);
-    List<SubTask> steps(List<String> names, int done) =>
-        [for (var i = 0; i < names.length; i++) SubTask(id: '${names[i]}$i', title: names[i], done: i < done)];
-    Task on(String id, int day, String? time, int mins, String title, String emoji, int color, {List<SubTask>? subs, bool? done}) {
-      final d = addDays(mon, day);
-      return Task(
-          id: id, title: title, emoji: emoji, color: color, date: keyOf(d), time: time, mins: mins, subs: subs, done: done ?? d.isBefore(t0));
-    }
-
-    tasks = [
-      on('w1', 0, '09:00', 90, 'Plan the week', '🗒️', 4),
-      on('w2', 0, '18:00', 60, 'Gym, legs', '🏋️', 1),
-      on('w3', 1, '10:00', 120, 'Write the proposal', '✍️', 0, subs: steps(['Outline', 'Prices', 'Timeline'], 3)),
-      on('w4', 1, '14:00', 45, 'Dentist', '🦷', 3, done: false),
-      on('w5', 2, '09:30', 60, 'Call the bank', '🏦', 2),
-      on('w6', 2, '10:00', 60, 'Reply to emails', '📧', 4),
-      on('w7', 3, '09:00', 180, 'Landing page', '🚀', 0, subs: steps(['Hero section', 'Pricing table', 'Contact form', 'Test on phone'], 2), done: false),
-      on('w8', 3, '13:30', 30, 'Call mom', '📞', 2, done: false),
-      on('w9', 3, '18:00', 60, 'Gym, back', '🏋️', 1, done: false),
-      on('w10', 3, null, 60, 'Buy coffee', '☕', 4, done: false),
-      on('w11', 4, '11:00', 90, 'Edit the demo video', '🎬', 3, subs: steps(['Cut', 'Captions', 'Export'], 0), done: false),
-      on('w12', 4, null, 60, 'Pay rent', '🏠', 0, done: false),
-      on('w13', 5, '10:00', 120, 'Clean the flat', '🧹', 1, subs: steps(['Kitchen', 'Bathroom', 'Floors'], 0), done: false),
-      on('w14', 6, '17:00', 60, 'Read', '📚', 2, done: false),
-      Task(id: 'i1', title: 'Renew passport', emoji: '✈️', color: 3, date: '', subs: steps(['Photos', 'Fill the form', 'Book a slot'], 1)),
-      Task(id: 'i2', title: 'Fix the shelf', emoji: '🔧', color: 4, date: '', mins: 45),
-      Task(id: 'i3', title: 'Pick a gift for Sara', emoji: '🎁', color: 2, date: '', mins: 30),
     ];
   }
 }

@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
-import '../core/dates.dart';
-import '../data/store.dart';
+import 'package:ember/core/dates.dart';
+import 'package:ember/data/store.dart';
 
 class Notice {
   final String title, body;

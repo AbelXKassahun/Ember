@@ -3,12 +3,12 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-import '../core/dates.dart';
-import '../core/theme.dart';
-import '../data/models.dart';
-import '../data/quick_add.dart';
-import '../data/store.dart';
-import '../ui/kit.dart';
+import 'package:ember/core/dates.dart';
+import 'package:ember/core/theme.dart';
+import 'package:ember/data/models.dart';
+import 'quick_add.dart';
+import 'package:ember/data/store.dart';
+import 'package:ember/ui/kit.dart';
 import 'cards.dart';
 import 'day_layout.dart';
 import 'side_panel.dart';

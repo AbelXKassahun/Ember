@@ -1,7 +1,7 @@
 import 'dart:math';
 
-import '../core/dates.dart';
-import '../data/models.dart';
+import 'package:ember/core/dates.dart';
+import 'package:ember/data/models.dart';
 
 /// Where a timed task sits in its day: which column, out of how many.
 class Slot {

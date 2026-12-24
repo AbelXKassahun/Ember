@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../core/dates.dart';
-import '../core/theme.dart';
-import '../data/models.dart';
-import '../data/store.dart';
-import '../ui/charts.dart';
-import '../ui/kit.dart';
+import 'package:ember/core/dates.dart';
+import 'package:ember/core/theme.dart';
+import 'package:ember/data/models.dart';
+import 'package:ember/data/store.dart';
+import 'package:ember/ui/charts.dart';
+import 'package:ember/ui/kit.dart';
 import 'cards.dart';
 import 'task_dialog.dart';
 

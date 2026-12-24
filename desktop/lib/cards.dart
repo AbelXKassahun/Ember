@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../core/dates.dart';
-import '../core/theme.dart';
-import '../data/models.dart';
-import '../data/quick_add.dart';
-import '../data/store.dart';
+import 'package:ember/core/dates.dart';
+import 'package:ember/core/theme.dart';
+import 'package:ember/data/models.dart';
+import 'quick_add.dart';
+import 'package:ember/data/store.dart';
 
 /// The pointer's height on screen while a task is dragged, or null. The calendar scrolls near its edges.
 final dragY = ValueNotifier<double?>(null);

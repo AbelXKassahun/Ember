@@ -2,10 +2,11 @@ import 'package:ember/core/dates.dart';
 import 'package:ember/core/theme.dart';
 import 'package:ember/data/models.dart';
 import 'package:ember/data/store.dart';
-import 'package:ember/desktop/cards.dart';
-import 'package:ember/desktop/shell.dart';
-import 'package:ember/desktop/side_panel.dart';
-import 'package:ember/desktop/week.dart';
+import 'package:ember_desktop/cards.dart';
+import 'package:ember_desktop/fonts.dart';
+import 'package:ember_desktop/shell.dart';
+import 'package:ember_desktop/side_panel.dart';
+import 'package:ember_desktop/week.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,13 +44,7 @@ Finder card(String title) => find.descendant(of: find.byType(TaskCard), matching
 void main() {
   final s = Store.i;
   // The real font, so widths match the app.
-  setUpAll(() async {
-    final f = FontLoader('Urbanist');
-    for (final w in [400, 500, 600, 700, 800]) {
-      f.addFont(rootBundle.load('assets/fonts/Urbanist-$w.ttf'));
-    }
-    await f.load();
-  });
+  setUpAll(loadFonts);
   setUp(() {
     s.seedDemo();
     s.loaded = true;
