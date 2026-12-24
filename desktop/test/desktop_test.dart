@@ -2,6 +2,7 @@ import 'package:ember/core/dates.dart';
 import 'package:ember/core/theme.dart';
 import 'package:ember/data/models.dart';
 import 'package:ember/data/store.dart';
+import 'package:ember/ui/task_card.dart';
 import 'package:ember_desktop/cards.dart';
 import 'package:ember_desktop/fonts.dart';
 import 'package:ember_desktop/shell.dart';
@@ -107,7 +108,7 @@ void main() {
     await settle(t);
     expect(find.text('Steps'), findsOneWidget);
     await t.enterText(find.widgetWithText(TextField, 'What needs doing?'), 'Website');
-    await t.enterText(find.widgetWithText(TextField, 'Add a step, then press Enter'), 'Hero');
+    await t.enterText(find.widgetWithText(TextField, 'Add a step'), 'Hero');
     await t.tap(find.text('Done'));
     await settle(t);
     final n = s.tasks.last;

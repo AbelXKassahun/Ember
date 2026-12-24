@@ -14,8 +14,9 @@ import 'plan.dart';
 import 'progress.dart';
 import 'quit.dart';
 import 'today.dart';
+import 'week.dart';
 
-/// Holds the two tabs, the floating nav and the + button.
+/// Holds the three tabs, the floating nav and the + button.
 class Shell extends StatefulWidget {
   const Shell({super.key});
 
@@ -58,7 +59,7 @@ class _ShellState extends State<Shell> {
       case 'plan':
         Navigator.of(context).push(sheetRoute(const PlanTomorrow()));
       case 'progress':
-        setState(() => tab = 1);
+        setState(() => tab = 2);
       case 'today':
         setState(() => tab = 0);
       default:
@@ -96,7 +97,11 @@ class _ShellState extends State<Shell> {
                 child: child,
               ),
             ),
-            child: tab == 0 ? const Today(key: ValueKey('today')) : const Progress(key: ValueKey('progress')),
+            child: switch (tab) {
+              0 => const Today(key: ValueKey('today')),
+              1 => const WeekPlan(key: ValueKey('week')),
+              _ => const Progress(key: ValueKey('progress')),
+            },
           ),
         ),
         // Fade behind the status bar, so scrolled content doesn't run under the clock.
@@ -180,7 +185,7 @@ class _Nav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const icons = [Icons.wb_sunny_rounded, Icons.insights_rounded];
+    const icons = [Icons.wb_sunny_rounded, Icons.calendar_view_week_rounded, Icons.insights_rounded];
     return Container(
       height: 60,
       padding: const EdgeInsets.all(6),

@@ -22,6 +22,8 @@ class PlanTomorrow extends StatelessWidget {
           builder: (context, _) {
             final tasks = s.tasksOn(day);
             final habits = s.dueOn(day);
+            final left = s.tasksOn(today()).where((t) => !t.done).toList();
+            final inbox = s.inbox;
             return Column(children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 12, 16, 0),
@@ -64,6 +66,25 @@ class PlanTomorrow extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (left.isNotEmpty) ...[
+                      const SizedBox(height: 26),
+                      Row(children: [
+                        const Expanded(child: Text('Not done today', style: T.h3)),
+                        if (left.length > 1) Chip2('Move all', on: true, onTap: () => s.moveTasks(left, day)),
+                      ]),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        for (final t in left) Chip2('+ ${t.title}', on: false, onTap: () => s.moveTasks([t], day)),
+                      ]),
+                    ],
+                    if (inbox.isNotEmpty) ...[
+                      const SizedBox(height: 26),
+                      const Text('From your inbox', style: T.h3),
+                      const SizedBox(height: 10),
+                      Wrap(spacing: 8, runSpacing: 8, children: [
+                        for (final t in inbox) Chip2('+ ${t.title}', on: false, onTap: () => s.moveTasks([t], day)),
+                      ]),
+                    ],
                     if (habits.isNotEmpty) ...[
                       const SizedBox(height: 26),
                       Text('Habits tomorrow', style: T.h3),

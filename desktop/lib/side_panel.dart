@@ -6,6 +6,7 @@ import 'package:ember/data/models.dart';
 import 'package:ember/data/store.dart';
 import 'package:ember/ui/charts.dart';
 import 'package:ember/ui/kit.dart';
+import 'package:ember/ui/task_card.dart';
 import 'cards.dart';
 import 'task_dialog.dart';
 

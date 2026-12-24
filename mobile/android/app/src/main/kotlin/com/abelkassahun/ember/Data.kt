@@ -68,6 +68,8 @@ object Data {
             if (t.getString("id") != id) continue
             val next = if (forceDone) true else !t.optBoolean("done")
             t.put("done", next)
+            // Same rule as Dart Store.toggleTask: finishing a task finishes its steps.
+            if (next) t.optJSONArray("subs")?.let { a -> for (k in 0 until a.length()) a.getJSONObject(k).put("done", true) }
             write(ctx, root.toString())
             return next
         }
@@ -251,6 +253,8 @@ data class Task(
     val time: LocalTime?,
     val remind: Boolean,
     val done: Boolean,
+    val steps: Int = 0,
+    val stepsDone: Int = 0,
 )
 
 data class State(
@@ -352,16 +356,21 @@ data class State(
             j.optJSONArray("tasks")?.let { a ->
                 for (i in 0 until a.length()) {
                     val t = a.getJSONObject(i)
+                    // No date means the inbox. Widgets and reminders only care about days.
+                    val date = runCatching { LocalDate.parse(t.optString("date")) }.getOrNull() ?: continue
+                    val subs = t.optJSONArray("subs") ?: JSONArray()
                     tasks += Task(
                         id = t.getString("id"),
                         title = t.optString("title"),
                         note = t.optString("note"),
                         emoji = t.optString("emoji", "📌"),
                         color = t.optInt("color"),
-                        date = runCatching { LocalDate.parse(t.optString("date")) }.getOrDefault(LocalDate.now()),
+                        date = date,
                         time = time(if (t.isNull("time")) null else t.optString("time")),
                         remind = t.optBoolean("remind", true),
                         done = t.optBoolean("done"),
+                        steps = subs.length(),
+                        stepsDone = (0 until subs.length()).count { subs.getJSONObject(it).optBoolean("done") },
                     )
                 }
             }

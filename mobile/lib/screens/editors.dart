@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../core/dates.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
+import '../data/quick_add.dart';
 import '../ui/emoji_picker.dart';
 import '../ui/kit.dart';
+import '../ui/steps.dart';
 
 /// Big emoji you can tap to change. Wiggles when changed.
 class EmojiPick extends StatelessWidget {
@@ -273,7 +275,10 @@ class _TimeChip extends StatelessWidget {
 class TaskEditor extends StatefulWidget {
   final Task? task;
   final DateTime? day;
-  const TaskEditor({super.key, this.task, this.day});
+
+  /// Start a new task in the inbox, with no day.
+  final bool inbox;
+  const TaskEditor({super.key, this.task, this.day, this.inbox = false});
 
   @override
   State<TaskEditor> createState() => _TaskEditorState();
@@ -281,9 +286,10 @@ class TaskEditor extends StatefulWidget {
 
 class _TaskEditorState extends State<TaskEditor> {
   late final Task t =
-      widget.task?.copy() ?? Task(id: newId(), title: '', date: keyOf(widget.day ?? today()), time: null);
+      widget.task?.copy() ?? Task(id: newId(), title: '', date: widget.inbox ? '' : keyOf(widget.day ?? today()), time: null);
   late final _title = TextEditingController(text: t.title);
   late final _note = TextEditingController(text: t.note);
+  final _steps = GlobalKey<StepsEditorState>();
   late bool timed = t.time != null;
   late Hm time = Hm.tryParse(t.time) ?? const Hm(9, 0);
 
@@ -295,6 +301,7 @@ class _TaskEditorState extends State<TaskEditor> {
   }
 
   void _save() {
+    _steps.currentState?.commit();
     t
       ..title = _title.text.trim()
       ..note = _note.text.trim()
@@ -306,7 +313,7 @@ class _TaskEditorState extends State<TaskEditor> {
   @override
   Widget build(BuildContext context) {
     final isNew = widget.task == null;
-    final day = parseKey(t.date);
+    final day = t.inInbox ? null : parseKey(t.date);
     final now = today();
     final dayChoices = [now, addDays(now, 1), addDays(now, 2)];
     String dayName(DateTime d) =>
@@ -330,17 +337,23 @@ class _TaskEditorState extends State<TaskEditor> {
         const SizedBox(height: 12),
         Field(_note, hint: 'Description (optional)', maxLines: 4),
         const SizedBox(height: 18),
+        StepsEditor(t, key: _steps),
+        const SizedBox(height: 18),
         const Label('Day'),
         Wrap(spacing: 8, runSpacing: 8, children: [
+          Chip2('Inbox', on: day == null, onTap: () => setState(() {
+                t.date = '';
+                timed = false;
+              })),
           for (final d in dayChoices)
-            Chip2(dayName(d), on: sameDay(d, day), onTap: () => setState(() => t.date = keyOf(d))),
-          if (!dayChoices.any((d) => sameDay(d, day))) Chip2('${day.day} ${monthShort[day.month - 1]}', on: true, onTap: () {}),
+            Chip2(dayName(d), on: day != null && sameDay(d, day), onTap: () => setState(() => t.date = keyOf(d))),
+          if (day != null && !dayChoices.any((d) => sameDay(d, day))) Chip2('${day.day} ${monthShort[day.month - 1]}', on: true, onTap: () {}),
           Chip2('Pick…', on: false, onTap: () async {
             final d = await showDatePicker(
               context: context,
               firstDate: now,
               lastDate: addDays(now, 365),
-              initialDate: day.isBefore(now) ? now : day,
+              initialDate: day == null || day.isBefore(now) ? now : day,
             );
             if (d != null) setState(() => t.date = keyOf(d));
           }),
@@ -349,7 +362,13 @@ class _TaskEditorState extends State<TaskEditor> {
         const Label('Color'),
         ColorDots(value: t.color, onChanged: (c) => setState(() => t.color = c)),
         const SizedBox(height: 22),
-        Label('Set a time', trailing: Toggle(value: timed, onChanged: (v) => setState(() => timed = v))),
+        Label('Set a time', trailing: Toggle(
+            value: timed,
+            onChanged: (v) => setState(() {
+              timed = v;
+              if (v && t.inInbox) t.date = keyOf(now); // a time needs a day
+            }),
+          )),
         AnimatedSize(
           duration: M.mid,
           curve: M.curve,
@@ -357,6 +376,15 @@ class _TaskEditorState extends State<TaskEditor> {
               ? Column(children: [
                   const SizedBox(height: 6),
                   TimeWheel(value: time, onChanged: (v) => time = v),
+                  const SizedBox(height: 14),
+                  const Label('Takes'),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final m in {15, 30, 45, 60, 90, 120, 180, t.mins}.toList()..sort())
+                        Chip2(minsLabel(m), on: t.mins == m, onTap: () => setState(() => t.mins = m)),
+                    ]),
+                  ),
                   const SizedBox(height: 14),
                   Label('Remind me', trailing: Toggle(value: t.remind, onChanged: (v) => setState(() => t.remind = v))),
                 ])

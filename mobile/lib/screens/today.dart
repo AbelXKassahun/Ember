@@ -9,12 +9,13 @@ import '../data/store.dart';
 import '../ui/charts.dart';
 import '../ui/kit.dart';
 import '../ui/rows.dart';
-import 'editors.dart';
+import '../ui/steps.dart';
 import 'habit_detail.dart';
 import 'plan.dart';
 import 'quit.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'week.dart';
 
 class Today extends StatefulWidget {
   const Today({super.key});
@@ -25,6 +26,9 @@ class Today extends StatefulWidget {
 
 class _TodayState extends State<Today> {
   DateTime day = today();
+
+  /// Tasks showing their steps.
+  final _open = <String>{};
 
   Store get s => Store.i;
 
@@ -47,24 +51,32 @@ class _TodayState extends State<Today> {
     }
   }
 
-  Future<void> _editTask(Task t) async {
-    final r = await Navigator.of(context).push(sheetRoute(TaskEditor(task: t)));
-    if (r is Task) s.saveTask(r);
-    if (r == 'delete') _deleteTask(t);
-  }
-
   void _deleteTask(Task t) {
     s.deleteTask(t.id);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: C.raised,
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, 90),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        content: Text('Task removed', style: T.label),
-        action: SnackBarAction(label: 'Undo', textColor: C.orange, onPressed: () => s.saveTask(t)),
-      ));
+    undoBar(context, 'Task removed', () => s.saveTask(t));
+  }
+
+  /// "1 of 3 steps" opens the steps in place. Without steps: the note, or what kind of task it is.
+  Widget _subtitle(Task t) {
+    if (t.subs.isEmpty) {
+      return Text(
+        t.note.isEmpty ? (t.remind && t.time != null ? 'Reminder on' : 'Task') : t.note,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: T.small,
+      );
+    }
+    final open = _open.contains(t.id);
+    return Pressable(
+      onTap: () => setState(() => open ? _open.remove(t.id) : _open.add(t.id)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('${t.subsDone} of ${t.subs.length} steps', style: T.small.copyWith(color: C.orange)),
+          Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 16, color: C.orange),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -140,6 +152,8 @@ class _TodayState extends State<Today> {
                     'Tasks',
                     trailing: tasks.isEmpty ? null : '${tasks.where((t) => t.done).length}/${tasks.length}',
                   ),
+                  if (sameDay(day, now) && s.late.isNotEmpty)
+                    Padding(padding: const EdgeInsets.only(bottom: 10), child: LateCard(s.late)),
                   if (tasks.isEmpty)
                     _EmptyTasks(day: day)
                   else
@@ -155,26 +169,37 @@ class _TodayState extends State<Today> {
                         ),
                         child: Enter(
                           delay: 30 * (i + habits.length),
-                          child: RoutineRow(
+                          child: Column(children: [
+                            RoutineRow(
                             emoji: tasks[i].emoji,
                             title: tasks[i].title,
                             color: HabitColor.of(tasks[i].color),
-                            subtitle: Text(
-                              tasks[i].note.isEmpty ? (tasks[i].remind && tasks[i].time != null ? 'Reminder on' : 'Task') : tasks[i].note,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: T.small,
-                            ),
+                            subtitle: _subtitle(tasks[i]),
                             time: tasks[i].time,
                             done: tasks[i].done,
                             strike: true,
                             first: i == 0,
                             last: i == tasks.length - 1,
                             onCheck: () => _toggleTask(tasks[i]),
-                            onTap: () => _editTask(tasks[i]),
+                            onTap: () => editTask(context, tasks[i]),
                           ),
+                            if (_open.contains(tasks[i].id))
+                              Padding(padding: const EdgeInsets.only(left: 48, bottom: 6), child: StepTicks(tasks[i])),
+                          ]),
                         ),
                       ),
+                  if (sameDay(day, now) && tasks.any((t) => !t.done))
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Chip2(
+                          'Move ${tasks.where((t) => !t.done).length} left to tomorrow',
+                          on: false,
+                          onTap: () => moveWithUndo(context, tasks.where((t) => !t.done).toList(), addDays(now, 1), 'tomorrow'),
+                        ),
+                      ),
+                    ),
                   if (habits.isEmpty && s.habits.isEmpty) ...[
                     const SizedBox(height: 12),
                     Pressable(

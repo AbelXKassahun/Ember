@@ -162,12 +162,15 @@ object Reminders {
     }
 
     private fun notifyTask(ctx: Context, t: Task) {
+        val left = t.steps - t.stepsDone
+        val steps = if (left > 0) "$left ${if (left == 1) "step" else "steps"} left" else ""
+        val text = listOf(t.note, steps).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { "It's time." }
         post(
             ctx, notifId("task", t.id),
             base(ctx, CH_TASKS, "today")
                 .setContentTitle("${t.emoji}  ${t.title}")
-                .setContentText(t.note.ifEmpty { "It's time." })
-                .setStyle(Notification.BigTextStyle().bigText(t.note.ifEmpty { "It's time." }))
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
                 .addAction(doneAction(ctx, "task", t.id))
                 .build(),
         )

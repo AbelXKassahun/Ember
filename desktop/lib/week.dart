@@ -6,9 +6,10 @@ import 'package:flutter/material.dart';
 import 'package:ember/core/dates.dart';
 import 'package:ember/core/theme.dart';
 import 'package:ember/data/models.dart';
-import 'quick_add.dart';
+import 'package:ember/data/quick_add.dart';
 import 'package:ember/data/store.dart';
 import 'package:ember/ui/kit.dart';
+import 'package:ember/ui/task_card.dart';
 import 'cards.dart';
 import 'day_layout.dart';
 import 'side_panel.dart';
@@ -454,14 +455,7 @@ class _QuickAddState extends State<QuickAdd> {
   void _add() {
     if (_c.text.trim().isNotEmpty) {
       final q = parseQuick(_c.text);
-      Store.i.saveTask(Task(
-        id: newId(),
-        title: q.title,
-        date: q.day == null ? '' : keyOf(q.day!),
-        time: q.time?.key,
-        mins: q.mins ?? 60,
-        color: Store.i.tasks.length % HabitColor.all.length,
-      ));
+      Store.i.addQuick(q);
       if (q.day != null) widget.onAdded(q.day!);
       setState(_c.clear);
     }

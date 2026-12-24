@@ -4,11 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:ember/core/dates.dart';
 import 'package:ember/core/theme.dart';
 import 'package:ember/data/models.dart';
-import 'quick_add.dart';
+import 'package:ember/data/quick_add.dart';
 import 'package:ember/data/store.dart';
 import 'package:ember/screens/editors.dart';
 import 'package:ember/ui/emoji_picker.dart';
 import 'package:ember/ui/kit.dart';
+import 'package:ember/ui/steps.dart';
 
 /// Opens a task. However you close it, changes are kept. A new task with no title is dropped.
 Future<void> openTask(BuildContext context, Task task) async {
@@ -56,8 +57,7 @@ class _TaskDialogState extends State<TaskDialog> {
   late final _title = TextEditingController(text: t.title);
   late final _note = TextEditingController(text: t.note);
   late final _time = TextEditingController(text: Hm.tryParse(t.time)?.label ?? '');
-  final _step = TextEditingController();
-  final _stepFocus = FocusNode();
+  final _steps = GlobalKey<StepsEditorState>();
   bool _badTime = false;
 
   @override
@@ -65,25 +65,12 @@ class _TaskDialogState extends State<TaskDialog> {
     _title.dispose();
     _note.dispose();
     _time.dispose();
-    _step.dispose();
-    _stepFocus.dispose();
     super.dispose();
   }
 
   void _close() {
-    _addStep();
+    _steps.currentState?.commit();
     Navigator.pop(context);
-  }
-
-  void _addStep() {
-    final s = _step.text.trim();
-    if (s.isEmpty) return;
-    setState(() {
-      t.subs.add(SubTask(id: newId(), title: s));
-      t.done = false;
-      _step.clear();
-    });
-    _stepFocus.requestFocus();
   }
 
   void _setDay(DateTime? d) => setState(() {
@@ -186,36 +173,7 @@ class _TaskDialogState extends State<TaskDialog> {
                           ],
                         ),
                         const SizedBox(height: 18),
-                        Label(
-                          'Steps',
-                          trailing: t.subs.isEmpty
-                              ? null
-                              : Text('${t.subsDone} of ${t.subs.length} done', style: T.small),
-                        ),
-                        for (final s in t.subs)
-                          _StepRow(
-                            key: ValueKey(s.id),
-                            step: s,
-                            onTick: () => setState(() {
-                              s.done = !s.done;
-                              t.done = t.subs.every((x) => x.done);
-                            }),
-                            onDelete: () => setState(() => t.subs.remove(s)),
-                          ),
-                        TextField(
-                          controller: _step,
-                          focusNode: _stepFocus,
-                          onSubmitted: (_) => _addStep(),
-                          style: T.body,
-                          decoration: InputDecoration(
-                            hintText: 'Add a step, then press Enter',
-                            hintStyle: T.body.copyWith(color: C.muted),
-                            prefixIcon: const Icon(Icons.add_rounded, color: C.muted, size: 18),
-                            prefixIconConstraints: const BoxConstraints(minWidth: 28),
-                            border: InputBorder.none,
-                            isDense: true,
-                          ),
-                        ),
+                          StepsEditor(t, key: _steps),
                         const SizedBox(height: 14),
                         const Label('Day'),
                         _days(),
@@ -298,60 +256,6 @@ class _TaskDialogState extends State<TaskDialog> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _StepRow extends StatefulWidget {
-  final SubTask step;
-  final VoidCallback onTick, onDelete;
-  const _StepRow({super.key, required this.step, required this.onTick, required this.onDelete});
-
-  @override
-  State<_StepRow> createState() => _StepRowState();
-}
-
-class _StepRowState extends State<_StepRow> {
-  late final _c = TextEditingController(text: widget.step.title);
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = widget.step;
-    return Row(
-      children: [
-        Pressable(
-          onTap: widget.onTick,
-          scale: .85,
-          child: CheckCircle(checked: s.done, size: 18),
-        ),
-        Expanded(
-          child: TextField(
-            controller: _c,
-            onChanged: (v) => s.title = v.trim(),
-            style: T.body.copyWith(
-              color: s.done ? C.muted : C.ink,
-              decoration: s.done ? TextDecoration.lineThrough : null,
-            ),
-            decoration: const InputDecoration(border: InputBorder.none, isDense: true),
-          ),
-        ),
-        Tooltip(
-          message: 'Remove step',
-          child: RoundIconButton(
-            Icons.close_rounded,
-            onTap: widget.onDelete,
-            bg: Colors.transparent,
-            fg: C.muted,
-            size: 32,
-          ),
-        ),
-      ],
     );
   }
 }

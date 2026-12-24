@@ -1,4 +1,4 @@
-import 'package:ember/core/dates.dart';
+import '../core/dates.dart';
 
 /// What one line of quick add means: "gym fri 6pm 45min".
 class Quick {

@@ -488,7 +488,7 @@ class RowFactory(private val ctx: Context, private val kind: String, private val
         }
         val ts = s.tasksOn(today).map { t ->
             val time = t.time?.let { Widgets.shortTime(it) + " · " } ?: ""
-            Row("task", t.id, t.title, time + t.note.ifEmpty { "task" }, false, t.done)
+            Row("task", t.id, t.title, time + if (t.steps > 0) "${t.stepsDone}/${t.steps} steps" else t.note.ifEmpty { "task" }, false, t.done)
         }
         // Open things first, done things sink to the bottom.
         rows = (hs + ts).sortedBy { it.done }

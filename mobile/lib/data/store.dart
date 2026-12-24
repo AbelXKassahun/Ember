@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../core/dates.dart';
 import 'bridge.dart';
 import 'models.dart';
+import 'quick_add.dart';
 
 /// All app data lives here. Screens listen to it and redraw on change.
 class Store extends ChangeNotifier {
@@ -188,6 +189,16 @@ class Store extends ChangeNotifier {
     tasks.removeWhere((t) => t.id == id);
     _commit();
   }
+
+  /// Adds what quick add understood.
+  void addQuick(Quick q) => saveTask(Task(
+        id: newId(),
+        title: q.title,
+        date: q.day == null ? '' : keyOf(q.day!),
+        time: q.time?.key,
+        mins: q.mins ?? 60,
+        color: tasks.length % 5,
+      ));
 
   /// Ticking a task ticks its steps too.
   void toggleTask(Task t) {
