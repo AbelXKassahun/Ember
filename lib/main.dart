@@ -1,9 +1,13 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'core/theme.dart';
 import 'data/bridge.dart';
+import 'data/disk.dart';
 import 'data/store.dart';
+import 'desktop/shell.dart';
 import 'screens/splash.dart';
 
 final navKey = GlobalKey<NavigatorState>();
@@ -47,8 +51,16 @@ class _EmberAppState extends State<EmberApp> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  /// Closing the desktop window: save first.
+  @override
+  Future<AppExitResponse> didRequestAppExit() async {
+    if (Store.i.loaded) await Store.i.flush();
+    return AppExitResponse.exit;
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (isDesktop) return; // no widgets there, so nothing changes behind our back
     // A widget or notification may have ticked something while we were away.
     if (state == AppLifecycleState.resumed && Store.i.loaded) Store.i.reload();
     if (state == AppLifecycleState.paused) Store.i.flush();
@@ -60,7 +72,7 @@ class _EmberAppState extends State<EmberApp> with WidgetsBindingObserver {
         navigatorKey: navKey,
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
-        home: const Splash(),
+        home: isDesktop ? const DesktopShell() : const Splash(),
       );
 }
 

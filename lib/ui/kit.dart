@@ -38,6 +38,13 @@ class _PressableState extends State<Pressable> with SingleTickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
+    return MouseRegion(
+      cursor: widget.onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
+      child: _tap(),
+    );
+  }
+
+  Widget _tap() {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => _c.forward(),

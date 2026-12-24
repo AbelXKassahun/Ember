@@ -291,6 +291,19 @@ class Habit {
   }
 }
 
+/// A small step inside a task.
+class SubTask {
+  String id;
+  String title;
+  bool done;
+
+  SubTask({required this.id, required this.title, this.done = false});
+
+  factory SubTask.fromJson(Map<String, dynamic> j) => SubTask(id: j['id'], title: j['title'] ?? '', done: j['done'] ?? false);
+
+  Map<String, dynamic> toJson() => {'id': id, 'title': title, 'done': done};
+}
+
 class Task {
   String id;
   String title;
@@ -298,13 +311,19 @@ class Task {
   String emoji;
   int color;
 
-  /// Day key.
+  /// Day key. Empty while the task sits in the inbox, with no day yet.
   String date;
 
   /// "HH:mm" or null.
   String? time;
+
+  /// How long it takes. Sets the card's height on the week calendar.
+  int mins;
   bool remind;
   bool done;
+
+  /// Steps inside this task.
+  List<SubTask> subs;
 
   Task({
     required this.id,
@@ -314,9 +333,11 @@ class Task {
     this.color = 0,
     required this.date,
     this.time,
+    this.mins = 60,
     this.remind = true,
     this.done = false,
-  });
+    List<SubTask>? subs,
+  }) : subs = subs ?? [];
 
   factory Task.fromJson(Map<String, dynamic> j) => Task(
         id: j['id'],
@@ -326,8 +347,10 @@ class Task {
         color: j['color'] ?? 0,
         date: j['date'],
         time: j['time'],
+        mins: j['mins'] ?? 60,
         remind: j['remind'] ?? true,
         done: j['done'] ?? false,
+        subs: (j['subs'] as List? ?? []).map((e) => SubTask.fromJson(e)).toList(),
       );
 
   Map<String, dynamic> toJson() => {
@@ -338,11 +361,16 @@ class Task {
         'color': color,
         'date': date,
         'time': time,
+        'mins': mins,
         'remind': remind,
         'done': done,
+        'subs': subs.map((s) => s.toJson()).toList(),
       };
 
   Task copy() => Task.fromJson(toJson());
+
+  bool get inInbox => date.isEmpty;
+  int get subsDone => subs.where((s) => s.done).length;
 }
 
 class Settings {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/dates.dart';
 import '../core/theme.dart';
 import '../data/bridge.dart';
+import '../data/disk.dart';
 import '../data/store.dart';
 import '../ui/kit.dart';
 
@@ -53,22 +54,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 s.setPlanTime(t.key);
               },
             ),
-            const SizedBox(height: 20),
-            const Label('Home screen widgets'),
-            _WidgetTile('📋', 'Today', 'Tick off today’s tasks right from home', 'today'),
-            _WidgetTile('🔥', 'Habit commits', 'Each habit’s chart and streak, plus time since for quits. Tap to flip.', 'pulse'),
-            _WidgetTile('🎯', 'Day score', 'Today’s ring and your day streak', 'momo'),
-            const SizedBox(height: 20),
-            PrimaryButton('Turn on reminders', color: C.brown, icon: Icons.notifications_active_rounded, onTap: () async {
-              final ok = await Bridge.askNotifications();
-              if (!context.mounted) return;
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                behavior: SnackBarBehavior.floating,
-                backgroundColor: C.raised,
-                content: Text(ok ? 'Reminders are on' : 'Reminders are off. Turn them on in Android settings.',
-                    style: T.label),
-              ));
-            }),
+            // Widgets and the permission button are phone things.
+            if (!isDesktop) ...[
+              const SizedBox(height: 20),
+              const Label('Home screen widgets'),
+              _WidgetTile('📋', 'Today', 'Tick off today’s tasks right from home', 'today'),
+              _WidgetTile('🔥', 'Habit commits', 'Each habit’s chart and streak, plus time since for quits. Tap to flip.', 'pulse'),
+              _WidgetTile('🎯', 'Day score', 'Today’s ring and your day streak', 'momo'),
+              const SizedBox(height: 20),
+              PrimaryButton('Turn on reminders', color: C.brown, icon: Icons.notifications_active_rounded, onTap: () async {
+                final ok = await Bridge.askNotifications();
+                if (!context.mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                  behavior: SnackBarBehavior.floating,
+                  backgroundColor: C.raised,
+                  content: Text(ok ? 'Reminders are on' : 'Reminders are off. Turn them on in Android settings.',
+                      style: T.label),
+                ));
+              }),
+            ],
           ],
         ),
       ),

@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/dates.dart';
 import 'bridge.dart';
+import 'disk.dart';
 import 'models.dart';
 
 /// All app data lives here. Screens listen to it and redraw on change.
@@ -23,7 +24,8 @@ class Store extends ChangeNotifier {
   Future<void> load() async {
     final raw = await Bridge.load();
     _read(raw);
-    if (!settings.onboarded && const bool.fromEnvironment('DEMO')) seedDemo();
+    // The desktop demo starts fresh each time, in its own file (see disk.dart).
+    if (const bool.fromEnvironment('DEMO') && (isDesktop || !settings.onboarded)) seedDemo();
     loaded = true;
     notifyListeners();
   }
@@ -189,9 +191,72 @@ class Store extends ChangeNotifier {
     _commit();
   }
 
+  /// Ticking a task ticks its steps too.
   void toggleTask(Task t) {
     t.done = !t.done;
+    if (t.done) {
+      for (final s in t.subs) {
+        s.done = true;
+      }
+    }
     _commit();
+  }
+
+  /// Ticking the last step finishes the task. Clearing one opens it again.
+  void toggleSub(Task t, SubTask s) {
+    s.done = !s.done;
+    t.done = t.subs.every((x) => x.done);
+    _commit();
+  }
+
+  /// Puts a task on a day, with or without a time. A null [day] sends it to the inbox.
+  void placeTask(Task t, DateTime? day, [Hm? time]) {
+    t.date = day == null ? '' : keyOf(day);
+    t.time = day == null ? null : time?.key;
+    _commit();
+  }
+
+  void resizeTask(Task t, int mins) {
+    t.mins = mins;
+    _commit();
+  }
+
+  /// Moves tasks to another day and keeps their times. Returns the undo.
+  VoidCallback moveTasks(List<Task> list, DateTime day) {
+    final old = {for (final t in list) t.id: t.date};
+    for (final t in list) {
+      t.date = keyOf(day);
+    }
+    _commit();
+    return () {
+      for (final t in tasks) {
+        final d = old[t.id];
+        if (d != null) t.date = d;
+      }
+      _commit();
+    };
+  }
+
+  /// Tasks with no day yet.
+  List<Task> get inbox => tasks.where((t) => t.inInbox && !t.done).toList();
+
+  /// Open tasks from days that are over, oldest first.
+  List<Task> get late {
+    final k = keyOf(today());
+    return tasks.where((t) => !t.inInbox && !t.done && t.date.compareTo(k) < 0).toList()
+      ..sort((a, b) => a.date.compareTo(b.date));
+  }
+
+  /// (done, total) tasks in the week starting on [monday]. Habits are not counted.
+  (int, int) weekTasks(DateTime monday) {
+    var done = 0, total = 0;
+    for (var i = 0; i < 7; i++) {
+      for (final t in tasksOn(addDays(monday, i))) {
+        total++;
+        if (t.done) done++;
+      }
+    }
+    return (done, total);
   }
 
   List<Task> tasksOn(DateTime day) {
@@ -262,6 +327,7 @@ class Store extends ChangeNotifier {
       if (h.start.isBefore(first)) first = h.start;
     }
     for (final t in tasks) {
+      if (t.inInbox) continue;
       final d = parseKey(t.date);
       if (d.isBefore(first)) first = d;
     }
@@ -309,6 +375,39 @@ class Store extends ChangeNotifier {
       Task(id: 'a', title: 'Ship the landing page', note: 'Hero + pricing', emoji: '🚀', date: keyOf(t0), time: '10:00', done: true),
       Task(id: 'b', title: 'Call mom', emoji: '📞', color: 2, date: keyOf(t0), time: '13:30'),
       Task(id: 'c', title: 'Gym, legs', emoji: '🏋️', color: 1, date: keyOf(t0), time: '18:30'),
+    ];
+    if (isDesktop) _seedWeek(t0);
+  }
+
+  /// A planned week for the desktop demo.
+  void _seedWeek(DateTime t0) {
+    final mon = weekStart(t0);
+    List<SubTask> steps(List<String> names, int done) =>
+        [for (var i = 0; i < names.length; i++) SubTask(id: '${names[i]}$i', title: names[i], done: i < done)];
+    Task on(String id, int day, String? time, int mins, String title, String emoji, int color, {List<SubTask>? subs, bool? done}) {
+      final d = addDays(mon, day);
+      return Task(
+          id: id, title: title, emoji: emoji, color: color, date: keyOf(d), time: time, mins: mins, subs: subs, done: done ?? d.isBefore(t0));
+    }
+
+    tasks = [
+      on('w1', 0, '09:00', 90, 'Plan the week', '🗒️', 4),
+      on('w2', 0, '18:00', 60, 'Gym, legs', '🏋️', 1),
+      on('w3', 1, '10:00', 120, 'Write the proposal', '✍️', 0, subs: steps(['Outline', 'Prices', 'Timeline'], 3)),
+      on('w4', 1, '14:00', 45, 'Dentist', '🦷', 3, done: false),
+      on('w5', 2, '09:30', 60, 'Call the bank', '🏦', 2),
+      on('w6', 2, '10:00', 60, 'Reply to emails', '📧', 4),
+      on('w7', 3, '09:00', 180, 'Landing page', '🚀', 0, subs: steps(['Hero section', 'Pricing table', 'Contact form', 'Test on phone'], 2), done: false),
+      on('w8', 3, '13:30', 30, 'Call mom', '📞', 2, done: false),
+      on('w9', 3, '18:00', 60, 'Gym, back', '🏋️', 1, done: false),
+      on('w10', 3, null, 60, 'Buy coffee', '☕', 4, done: false),
+      on('w11', 4, '11:00', 90, 'Edit the demo video', '🎬', 3, subs: steps(['Cut', 'Captions', 'Export'], 0), done: false),
+      on('w12', 4, null, 60, 'Pay rent', '🏠', 0, done: false),
+      on('w13', 5, '10:00', 120, 'Clean the flat', '🧹', 1, subs: steps(['Kitchen', 'Bathroom', 'Floors'], 0), done: false),
+      on('w14', 6, '17:00', 60, 'Read', '📚', 2, done: false),
+      Task(id: 'i1', title: 'Renew passport', emoji: '✈️', color: 3, date: '', subs: steps(['Photos', 'Fill the form', 'Book a slot'], 1)),
+      Task(id: 'i2', title: 'Fix the shelf', emoji: '🔧', color: 4, date: '', mins: 45),
+      Task(id: 'i3', title: 'Pick a gift for Sara', emoji: '🎁', color: 2, date: '', mins: 30),
     ];
   }
 }
