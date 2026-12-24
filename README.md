@@ -52,6 +52,25 @@ The widgets draw their own text and charts as images, so they use the app's font
 - Day score ring, all-time checks, a consistency heatmap and 30-day rate bars.
 - A commit chart and streak for every habit.
 
+## Desktop (Linux)
+
+A week planner on top of the same data and look.
+
+- Plan the whole week: drag tasks to a day and time, pull the bottom edge to change the length.
+- Steps inside tasks. Tick the last step and the task is done.
+- Quick add: `gym fri 6pm 45min`. No day means it goes to the inbox.
+- Move what is left to tomorrow, with undo.
+- Reminders ring while the app is open.
+- Habits, quits and progress sit on their own page.
+
+Keys: `Ctrl+N` add, `Ctrl+F` search, `Alt+←/→` change week, `Ctrl+1/2` switch page.
+
+```bash
+flutter run -d linux
+```
+
+Data is one file: `~/.local/share/ember/ember.json`. It does not sync with the phone yet. With `--dart-define=DEMO=true` it uses its own demo file.
+
 ## Run it
 
 ```bash
@@ -90,6 +109,9 @@ flutter test
 | Emoji picker | `lib/ui/emoji_picker.dart` |
 | App mark (icon and splash) | `lib/ui/mark.dart` |
 | Screens | `lib/screens/` |
+| Desktop app | `lib/desktop/` |
+| Desktop save file | `lib/data/disk.dart` |
+| Reading "gym fri 6pm" | `lib/data/quick_add.dart` |
 | Streak rules again, for widgets | `android/.../Data.kt` |
 | Reminder alarms and notifications | `android/.../Reminders.kt` |
 | The 3 home screen widgets | `android/.../Widgets.kt`, `res/layout/widget_*.xml` |
