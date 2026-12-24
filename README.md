@@ -1,19 +1,37 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Ember: habits, daily tasks and quit trackers" width="100%">
+  <img src="docs/banner.png" alt="Ember on a PC and a phone, both showing the same week" width="100%">
 </p>
 
 # Ember
 
-Habits, daily tasks and quit trackers for Android, with git-style commit charts in the app and on your home screen.
+A week planner, habit tracker and quit tracker for one person. It runs on Android and Linux, and the two sync over your own Wi-Fi.
 
-Built with Flutter. The home screen widgets, reminders and storage are plain Kotlin. No pub packages.
+Built with Flutter. On the phone, the home screen widgets, reminders and storage are plain Kotlin. No pub packages.
 
 | Folder | What it is |
 | --- | --- |
 | `mobile/` | The phone app (Android). Also holds the data, theme and screens both apps use. |
 | `desktop/` | The desktop app (Linux): the week planner. Uses `../mobile` for the shared parts. |
 
-## Screens
+All screenshots use sample data.
+
+## On the PC
+
+<img src="docs/desktop/week.png" alt="The week planner: inbox on the left, seven days on the right" width="100%">
+
+Drag tasks from the inbox onto a day, or type `gym fri 6pm` in the box on top.
+
+| One task | Habits |
+| :---: | :---: |
+| <img src="docs/desktop/task.png" alt="A task with its steps, day, time and length"> | <img src="docs/desktop/habits.png" alt="Habits and progress side by side"> |
+| Steps, day, time, length and color | Habits, quits and progress on their own page |
+
+## On the phone
+
+| Week | Steps | One task | Sync |
+| :---: | :---: | :---: | :---: |
+| <img src="docs/screens/11-week.png" width="200"> | <img src="docs/screens/12-steps.png" width="200"> | <img src="docs/screens/13-task.png" width="200"> | <img src="docs/screens/14-sync.png" width="200"> |
+| Hold a task, drop it on a day | Tick steps without opening the task | Steps, day, time and color | Pair once by checking 6 digits |
 
 | Today | Habit | Quit tracker | Progress |
 | :---: | :---: | :---: | :---: |
