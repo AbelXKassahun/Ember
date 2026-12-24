@@ -20,7 +20,8 @@ Built with Flutter. The home screen widgets, reminders and storage are plain Kot
 | <img src="docs/screens/01-today.png" width="200"> | <img src="docs/screens/03-habit.png" width="200"> | <img src="docs/screens/04-quit.png" width="200"> | <img src="docs/screens/05-progress.png" width="200"> |
 | Mission, day score and your routine | Streak, stats and full history | Time since your last slip | Consistency and 30-day rates |
 
-| Routine | Streaks | Habit editor | Emoji picker |
+| Routine | Streaks | Habit editor | Steps in a task | `mobile/lib/ui/steps.dart` |
+| Emoji picker |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screens/02-routine.png" width="200"> | <img src="docs/screens/06-streaks.png" width="200"> | <img src="docs/screens/08-editor-schedule.png" width="200"> | <img src="docs/screens/10-emoji.png" width="200"> |
 | Each habit with its own chart | One commit chart per habit | Times a day, times a week, reminders | 198 emoji in 6 groups, or type any |
@@ -45,6 +46,10 @@ The widgets draw their own text and charts as images, so they use the app's font
 
 **Tasks**
 - Today, tomorrow or any date, with an optional time and reminder.
+- Steps inside tasks. Tick the last step and the task is done.
+- A Week tab: hold a task and drop it on another day, or on the inbox.
+- Quick add: `gym fri 6pm 45min`. No day means it goes to the inbox.
+- Bring unfinished tasks to today, or move what is left to tomorrow.
 - An evening "plan tomorrow" nudge at a time you pick.
 
 **Quit trackers**
@@ -69,6 +74,14 @@ A week planner with the same data format and look.
 - Habits, quits and progress sit on their own page.
 
 Keys: `Ctrl+N` add, `Ctrl+F` search, `Alt+←/→` change week, `Ctrl+1/2` switch page.
+
+Install it for your user, with a menu entry. Run it again to update:
+
+```bash
+desktop/install.sh
+```
+
+Or run it from source:
 
 ```bash
 cd desktop && flutter run -d linux
@@ -118,7 +131,7 @@ flutter test
 | Screens | `mobile/lib/screens/` |
 | Desktop app | `desktop/lib/` |
 | Desktop save file | `desktop/lib/disk.dart` |
-| Reading "gym fri 6pm" | `desktop/lib/quick_add.dart` |
+| Reading "gym fri 6pm" | `mobile/lib/data/quick_add.dart` |
 | Streak rules again, for widgets | `mobile/android/.../Data.kt` |
 | Reminder alarms and notifications | `mobile/android/.../Reminders.kt` |
 | The 3 home screen widgets | `mobile/android/.../Widgets.kt`, `res/layout/widget_*.xml` |
