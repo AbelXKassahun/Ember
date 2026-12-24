@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -31,6 +33,39 @@ class Bridge {
       await _ch.invokeMethod('save', json);
     } on MissingPluginException {
       _memory = json;
+    }
+  }
+
+  /// Small private files next to the saved state, for sync. The desktop app sets these two.
+  static Future<String?> Function(String name)? smallRead;
+  static Future<void> Function(String name, String? text)? smallWrite;
+
+  static Future<String?> readFile(String name) async {
+    if (smallRead != null) return smallRead!(name);
+    try {
+      return await _ch.invokeMethod<String>('readFile', name);
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  /// Null deletes the file.
+  static Future<void> writeFile(String name, String? text) async {
+    if (smallWrite != null) return smallWrite!(name, text);
+    try {
+      await _ch.invokeMethod('writeFile', {'name': name, 'text': text});
+    } on MissingPluginException {
+      // nothing to keep it in
+    }
+  }
+
+  /// "SM-A346E", or the PC's name.
+  static Future<String> deviceName() async {
+    if (!onPhone) return Platform.localHostname;
+    try {
+      return await _ch.invokeMethod<String>('deviceName') ?? 'Phone';
+    } on MissingPluginException {
+      return 'Phone';
     }
   }
 

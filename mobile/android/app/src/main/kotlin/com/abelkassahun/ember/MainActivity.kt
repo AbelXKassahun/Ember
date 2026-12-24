@@ -7,10 +7,13 @@ import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
+import android.util.AtomicFile
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : FlutterActivity() {
     companion object {
@@ -42,6 +45,17 @@ class MainActivity : FlutterActivity() {
                 Widgets.updateAll(this)
                 result.success(null)
             }
+            // Sync keeps its key here. This folder is left out of Android backups.
+            "readFile" -> result.success(File(noBackupFilesDir, call.arguments as String).takeIf { it.exists() }?.readText())
+            "writeFile" -> {
+                val f = AtomicFile(File(noBackupFilesDir, call.argument<String>("name")!!))
+                val text = call.argument<String>("text")
+                if (text == null) f.delete() else f.startWrite().let { it.write(text.toByteArray()); f.finishWrite(it) }
+                result.success(null)
+            }
+            "deviceName" -> result.success(
+                Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL,
+            )
             "askNotifications" -> askNotifications(result)
             "takeLaunchAction" -> {
                 result.success(launchAction)

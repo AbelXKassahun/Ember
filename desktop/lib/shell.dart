@@ -7,6 +7,7 @@ import 'package:ember/core/dates.dart';
 import 'package:ember/core/theme.dart';
 import 'package:ember/data/models.dart';
 import 'package:ember/data/store.dart';
+import 'package:ember/data/sync.dart';
 import 'package:ember/screens/progress.dart';
 import 'package:ember/screens/quit.dart';
 import 'package:ember/screens/settings.dart';
@@ -47,6 +48,8 @@ class _DesktopShellState extends State<DesktopShell> {
         Store.i.seedDemo();
         seedWeek(Store.i, today());
       });
+    } else {
+      Sync.i.start();
     }
   }
 

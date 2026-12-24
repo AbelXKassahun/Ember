@@ -13,6 +13,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   Bridge.fileLoad = Disk.load;
   Bridge.fileSave = Disk.save;
+  Bridge.smallRead = Disk.readSmall;
+  Bridge.smallWrite = Disk.writeSmall;
   await loadFonts();
   runApp(const EmberDesktop());
 }

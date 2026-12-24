@@ -4,7 +4,9 @@ import '../core/dates.dart';
 import '../core/theme.dart';
 import '../data/bridge.dart';
 import '../data/store.dart';
+import '../data/sync.dart';
 import '../ui/kit.dart';
+import 'sync_box.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -44,6 +46,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 20),
             const Label('My mission'),
             Field(_mission, hint: 'to become happier', onChanged: s.setMission),
+            // The demo has sample data. It must never reach the other device.
+            if (!const bool.fromEnvironment('DEMO')) ...[
+              const SizedBox(height: 20),
+              const Label('Phone and PC'),
+              SyncBox(Sync.i),
+            ],
             const SizedBox(height: 20),
             const Label('Plan tomorrow reminder'),
             TimeWheel(

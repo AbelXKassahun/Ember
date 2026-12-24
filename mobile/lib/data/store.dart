@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/dates.dart';
 import 'bridge.dart';
+import 'merge.dart' as m;
 import 'models.dart';
 import 'quick_add.dart';
 
@@ -14,12 +15,22 @@ class Store extends ChangeNotifier {
   Store._();
   static final Store i = Store._();
 
+  /// A second store, to test two devices in one run.
+  @visibleForTesting
+  Store.other();
+
   Settings settings = Settings();
   List<Habit> habits = [];
   List<Task> tasks = [];
   List<Quit> quits = [];
   bool loaded = false;
   Timer? _saveTimer;
+
+  /// When each part last changed, for sync. See merge.dart. Kotlin adds to it too (Data.kt).
+  m.Stamps _at = {};
+
+  /// Each part as it was at the last change, to see what the next change touched.
+  Map<String, String> _seen = {};
 
   Future<void> load() async {
     final raw = await Bridge.load();
@@ -43,20 +54,86 @@ class Store extends ChangeNotifier {
       habits = (j['habits'] as List? ?? []).map((e) => Habit.fromJson(e)).toList();
       tasks = (j['tasks'] as List? ?? []).map((e) => Task.fromJson(e)).toList();
       quits = (j['quits'] as List? ?? []).map((e) => Quit.fromJson(e)).toList();
+      _at = (j['at'] as Map? ?? {}).map((k, v) => MapEntry(k as String, v as int));
+      _seen = _texts(_parts());
     } catch (e) {
       debugPrint('Bad saved state: $e');
     }
   }
 
-  String toJson() => jsonEncode({
+  Map<String, dynamic> _state() => {
         'v': 1,
         'settings': settings.toJson(),
         'habits': habits.map((h) => h.toJson()).toList(),
         'tasks': tasks.map((t) => t.toJson()).toList(),
         'quits': quits.map((q) => q.toJson()).toList(),
-      });
+      };
+
+  String toJson() => jsonEncode({..._state(), 'at': _at});
+
+  // ---------- sync ----------
+
+  m.Parts _parts() => m.split(_state());
+  Map<String, String> _texts(m.Parts p) => p.map((k, v) => MapEntry(k, jsonEncode(v)));
+
+  /// Stamps every part that is new, changed or gone since the last call.
+  void _stamp() {
+    final parts = _parts();
+    final now = _texts(parts);
+    final ms = DateTime.now().millisecondsSinceEpoch;
+    for (final k in {...now.keys, ..._seen.keys}) {
+      // Always later than the last change, even if this clock runs behind the other device's.
+      if (now[k] != _seen[k]) _at[k] = max(ms, (_at[k] ?? 0) + 1);
+    }
+    m.dropOrphans(parts, _at);
+    _seen = now;
+  }
+
+  /// What this device has, as one text that is the same on both sides once they match.
+  String get syncPrint => m.fingerprint(_parts(), _at);
+
+  /// Takes in the other device's data ([toJson] of its store). Returns its [syncPrint].
+  String mergeFrom(Map<String, dynamic> other) {
+    final theirs = m.split(other);
+    final theirAt = (other['at'] as Map).map((k, v) => MapEntry(k as String, v as int));
+    final mine = _parts();
+    final before = m.fingerprint(mine, _at);
+    final print = m.fingerprint(theirs, theirAt);
+    final (parts, at) = m.merge(mine, _at, theirs, theirAt);
+    if (m.fingerprint(parts, at) == before) return print;
+
+    // Read it all first. If anything is broken, this throws and nothing has changed.
+    final j = m.join(parts);
+    final newSettings = Settings.fromJson(j['settings']);
+    final newHabits = [for (final h in j['habits']) Habit.fromJson(h)..tidy()];
+    final newTasks = [for (final t in j['tasks']) Task.fromJson(t)];
+    final newQuits = [for (final q in j['quits']) Quit.fromJson(q)];
+    settings = newSettings;
+    habits = newHabits;
+    tasks = newTasks;
+    quits = newQuits;
+    _at = at;
+    _seen = _texts(_parts());
+    _saveTimer?.cancel();
+    Bridge.save(toJson());
+    notifyListeners();
+    return print;
+  }
+
+  /// Puts back a saved copy, all of it.
+  Future<void> restore(String json) async {
+    _read(json);
+    notifyListeners();
+    await flush();
+  }
+
+  // A synced change swaps in new objects. A screen may still hold the old one, so look it up first.
+  Habit _habit(Habit h) => habits.firstWhere((x) => x.id == h.id, orElse: () => h);
+  Task _task(Task t) => tasks.firstWhere((x) => x.id == t.id, orElse: () => t);
+  Quit _quit(Quit q) => quits.firstWhere((x) => x.id == q.id, orElse: () => q);
 
   void _commit() {
+    _stamp();
     notifyListeners();
     _saveTimer?.cancel();
     _saveTimer = Timer(const Duration(milliseconds: 250), () => Bridge.save(toJson()));
@@ -128,6 +205,7 @@ class Store extends ChangeNotifier {
   /// One tap on a habit's check: one more tick, or clear it once full.
   /// Returns the new streak when this tap finished the day.
   int? toggleHabit(Habit h, DateTime day) {
+    h = _habit(h);
     final was = h.isDone(day);
     h.tap(day);
     _commit();
@@ -136,7 +214,7 @@ class Store extends ChangeNotifier {
 
   /// Done or not done in one go. For charts and past days.
   void toggleHabitDay(Habit h, DateTime day) {
-    h.toggleDay(day);
+    _habit(h).toggleDay(day);
     _commit();
   }
 
@@ -163,11 +241,13 @@ class Store extends ChangeNotifier {
 
   /// Logs a slip and restarts the clock.
   void slip(Quit q, [DateTime? at]) {
+    q = _quit(q);
     q.slips = [...q.slips, (at ?? DateTime.now()).toIso8601String()]..sort();
     _commit();
   }
 
   void undoSlip(Quit q) {
+    q = _quit(q);
     if (q.slips.isEmpty) return;
     q.slips = q.slips.sublist(0, q.slips.length - 1);
     _commit();
@@ -202,6 +282,7 @@ class Store extends ChangeNotifier {
 
   /// Ticking a task ticks its steps too.
   void toggleTask(Task t) {
+    t = _task(t);
     t.done = !t.done;
     if (t.done) {
       for (final s in t.subs) {
@@ -213,6 +294,8 @@ class Store extends ChangeNotifier {
 
   /// Ticking the last step finishes the task. Clearing one opens it again.
   void toggleSub(Task t, SubTask s) {
+    t = _task(t);
+    s = t.subs.firstWhere((x) => x.id == s.id, orElse: () => s);
     s.done = !s.done;
     t.done = t.subs.every((x) => x.done);
     _commit();
@@ -220,13 +303,14 @@ class Store extends ChangeNotifier {
 
   /// Puts a task on a day, with or without a time. A null [day] sends it to the inbox.
   void placeTask(Task t, DateTime? day, [Hm? time]) {
+    t = _task(t);
     t.date = day == null ? '' : keyOf(day);
     t.time = day == null ? null : time?.key;
     _commit();
   }
 
   void resizeTask(Task t, int mins) {
-    t.mins = mins;
+    _task(t).mins = mins;
     _commit();
   }
 
@@ -234,7 +318,7 @@ class Store extends ChangeNotifier {
   VoidCallback moveTasks(List<Task> list, DateTime day) {
     final old = {for (final t in list) t.id: t.date};
     for (final t in list) {
-      t.date = keyOf(day);
+      _task(t).date = keyOf(day);
     }
     _commit();
     return () {

@@ -24,6 +24,12 @@ object Data {
         prefs(ctx).edit().putString(KEY, json).commit()
     }
 
+    /** Notes when a part changed, so sync knows which device is newer. Keys match lib/data/merge.dart. */
+    private fun stamp(root: JSONObject, key: String) {
+        val at = root.optJSONObject("at") ?: JSONObject().also { root.put("at", it) }
+        at.put(key, maxOf(System.currentTimeMillis(), at.optLong(key) + 1))
+    }
+
     fun load(ctx: Context): State = State.parse(raw(ctx))
 
     /**
@@ -49,6 +55,7 @@ object Data {
             if (next >= perDay) done.add(key) else if (next > 0) partial.put(key, next)
             h.put("done", JSONArray(done.sorted()))
             h.put("partial", partial)
+            stamp(root, "d|$id|$key")
             write(ctx, root.toString())
             return next >= perDay
         }
@@ -70,6 +77,7 @@ object Data {
             t.put("done", next)
             // Same rule as Dart Store.toggleTask: finishing a task finishes its steps.
             if (next) t.optJSONArray("subs")?.let { a -> for (k in 0 until a.length()) a.getJSONObject(k).put("done", true) }
+            stamp(root, "t|$id")
             write(ctx, root.toString())
             return next
         }

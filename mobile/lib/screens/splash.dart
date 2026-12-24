@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import '../data/store.dart';
+import '../data/sync.dart';
 import '../ui/kit.dart';
 import '../ui/mark.dart';
 import 'onboarding.dart';
@@ -28,6 +29,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
     final load = Store.i.load();
     await _c.forward();
     await load;
+    if (!const bool.fromEnvironment('DEMO')) Sync.i.start();
     if (!mounted) return;
     final next = Store.i.settings.onboarded ? const Shell() : const Onboarding();
     Navigator.of(context).pushReplacement(fadeRoute(next));

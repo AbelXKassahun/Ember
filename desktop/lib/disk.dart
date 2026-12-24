@@ -36,10 +36,28 @@ class Disk {
     return null;
   }
 
+  static File _small(String name) => File('${file.parent.path}/$name');
+
+  static Future<String?> readSmall(String name) async {
+    final f = _small(name);
+    return await f.exists() ? f.readAsString() : null;
+  }
+
+  /// Only you can read these: one holds the sync key. Null deletes the file.
+  static Future<void> writeSmall(String name, String? text) async {
+    final f = _small(name);
+    if (text != null) return write(f, text, private: true);
+    if (await f.exists()) await f.delete();
+  }
+
   /// Writes a temp file first, then swaps it in. A crash midway leaves the old file whole.
-  static Future<void> write(File f, String json) async {
+  static Future<void> write(File f, String json, {bool private = false}) async {
     await f.parent.create(recursive: true);
     final tmp = File('${f.path}.tmp');
+    if (private) {
+      await tmp.create();
+      await Process.run('chmod', ['600', tmp.path]);
+    }
     await tmp.writeAsString(json, flush: true);
     await tmp.rename(f.path);
   }

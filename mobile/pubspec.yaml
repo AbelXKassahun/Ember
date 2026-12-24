@@ -1,7 +1,7 @@
 name: ember
 description: "Ember: habits, daily tasks and quit trackers, with commit charts on your home screen."
 publish_to: 'none'
-version: 0.2.0+2
+version: 0.3.0+3
 
 environment:
   sdk: ^3.13.7

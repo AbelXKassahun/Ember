@@ -1,7 +1,7 @@
 name: ember_desktop
 description: "Ember for Linux: a week planner on top of the phone app's data, habits and look."
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.3.0+3
 
 environment:
   sdk: ^3.13.7

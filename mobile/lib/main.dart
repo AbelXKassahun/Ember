@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'core/theme.dart';
 import 'data/bridge.dart';
 import 'data/store.dart';
+import 'data/sync.dart';
 import 'screens/splash.dart';
 
 final navKey = GlobalKey<NavigatorState>();
@@ -50,8 +51,12 @@ class _EmberAppState extends State<EmberApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // A widget or notification may have ticked something while we were away.
-    if (state == AppLifecycleState.resumed && Store.i.loaded) Store.i.reload();
-    if (state == AppLifecycleState.paused) Store.i.flush();
+    // Read that before sync starts, so sync sends the newest.
+    if (state == AppLifecycleState.resumed && Store.i.loaded) Store.i.reload().then((_) => Sync.i.start());
+    if (state == AppLifecycleState.paused) {
+      Store.i.flush();
+      Sync.i.stop();
+    }
   }
 
   @override

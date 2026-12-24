@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -14,6 +16,7 @@ import 'package:ember/ui/steps.dart';
 /// Opens a task. However you close it, changes are kept. A new task with no title is dropped.
 Future<void> openTask(BuildContext context, Task task) async {
   final t = task.copy();
+  final before = jsonEncode(t.toJson());
   final r = await showDialog<String>(
     context: context,
     barrierColor: Colors.black.withValues(alpha: .6),
@@ -24,7 +27,9 @@ Future<void> openTask(BuildContext context, Task task) async {
     Store.i.deleteTask(t.id);
     if (context.mounted) toast(context, 'Task removed', undo: () => Store.i.saveTask(t));
   } else if (t.title.isNotEmpty) {
-    Store.i.saveTask(t);
+    // Only looked at it? Then don't save, or this older copy could undo a change that just synced in.
+    final isNew = !Store.i.tasks.any((x) => x.id == t.id);
+    if (isNew || jsonEncode(t.toJson()) != before) Store.i.saveTask(t);
   }
 }
 
