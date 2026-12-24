@@ -20,8 +20,7 @@ Built with Flutter. The home screen widgets, reminders and storage are plain Kot
 | <img src="docs/screens/01-today.png" width="200"> | <img src="docs/screens/03-habit.png" width="200"> | <img src="docs/screens/04-quit.png" width="200"> | <img src="docs/screens/05-progress.png" width="200"> |
 | Mission, day score and your routine | Streak, stats and full history | Time since your last slip | Consistency and 30-day rates |
 
-| Routine | Streaks | Habit editor | Steps in a task | `mobile/lib/ui/steps.dart` |
-| Emoji picker |
+| Routine | Streaks | Habit editor | Emoji picker |
 | :---: | :---: | :---: | :---: |
 | <img src="docs/screens/02-routine.png" width="200"> | <img src="docs/screens/06-streaks.png" width="200"> | <img src="docs/screens/08-editor-schedule.png" width="200"> | <img src="docs/screens/10-emoji.png" width="200"> |
 | Each habit with its own chart | One commit chart per habit | Times a day, times a week, reminders | 198 emoji in 6 groups, or type any |
@@ -62,6 +61,20 @@ The widgets draw their own text and charts as images, so they use the app's font
 - Day score ring, all-time checks, a consistency heatmap and 30-day rate bars.
 - A commit chart and streak for every habit.
 
+## Sync
+
+The phone and the PC share tasks, habits and quits over the same Wi-Fi. No account, no server.
+
+1. Open Ember on both, go to Settings and press Pair on each.
+2. Check that both show the same 6 digits, then say yes on both.
+3. From then on they sync by themselves while both are open.
+
+- The newest change wins, per task and per habit day. Deleted things stay deleted.
+- Before pairing, each app keeps a backup. Settings can go back to it.
+- The phone listens on TCP port 28319 and the PC calls it, so the PC's firewall can stay shut.
+- The connection is TLS. The phone only talks to the PC it paired with, and the PC only to that phone.
+- The PC needs `openssl` once, to make its key.
+
 ## Desktop (Linux)
 
 A week planner with the same data format and look.
@@ -87,7 +100,7 @@ Or run it from source:
 cd desktop && flutter run -d linux
 ```
 
-Data is one file: `~/.local/share/ember/ember.json`. It does not sync with the phone yet. With `--dart-define=DEMO=true` it uses its own demo file.
+Data is one file: `~/.local/share/ember/ember.json`. The sync key is next to it, in `sync.json`. With `--dart-define=DEMO=true` it uses its own demo file.
 
 ## Run the phone app
 
@@ -132,6 +145,9 @@ flutter test
 | Desktop app | `desktop/lib/` |
 | Desktop save file | `desktop/lib/disk.dart` |
 | Reading "gym fri 6pm" | `mobile/lib/data/quick_add.dart` |
+| Steps in a task | `mobile/lib/ui/steps.dart` |
+| Sync: pairing and the connection | `mobile/lib/data/sync.dart` |
+| Sync: which change wins | `mobile/lib/data/merge.dart` |
 | Streak rules again, for widgets | `mobile/android/.../Data.kt` |
 | Reminder alarms and notifications | `mobile/android/.../Reminders.kt` |
 | The 3 home screen widgets | `mobile/android/.../Widgets.kt`, `res/layout/widget_*.xml` |
